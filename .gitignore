@@ -5,8 +5,14 @@
 # Buildroot 源码（体积大，由 scripts/build.sh 按 buildroot.version 拉取）
 /buildroot/
 
-# 构建日志：Volume 大，作为 Release 附件而非提交内容
+# 构建日志：体积大，作为 Release 附件而非提交内容
 /logs/build-*.log
+
+# 原始串口日志：每轮 5–7 份、每份几十 KB，几十轮下来会淹没仓库。
+# 汇总 CSV（boot-timings.csv / mem-usage.csv）和 baseline-*/ 里的文本报告入库，
+# 原始串口日志作为 Release 附件。
+/logs/boot-*.log
+/logs/mem-*.log
 
 # 临时文件
 *.swp

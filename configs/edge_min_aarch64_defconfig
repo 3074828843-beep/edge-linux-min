@@ -22,3 +22,7 @@ BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE=y
 # ---- 项目改动 ----
 # 生成 rootfs.tar：裁剪分析要按文件统计体积构成，只看镜像总数说不出砍了哪一块
 BR2_TARGET_ROOTFS_TAR=y
+
+# 内核配置片段：叠加在上游 linux.config 之上，改动全部留在本仓库
+# $(BR2_EXTERNAL_EDGE_MIN_PATH) 由 Buildroot 在解析 Kconfig 时展开为本仓库绝对路径
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config"

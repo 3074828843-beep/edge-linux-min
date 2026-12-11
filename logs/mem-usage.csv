@@ -2,3 +2,9 @@ tag,accel,mem_mb,smp,rootfs_kind,mem_total_kb,mem_available_kb,used_kb,rss_sum_k
 nogit,tcg,128,1,ext4,114748,100024,14724,10084,41,mem-nogit.log
 nogit,tcg,128,1,ext4,114748,100260,14488,9688,42,mem-nogit.log
 nogit,tcg,128,1,ext4,114748,100384,14364,9816,42,mem-nogit.log
+36e8f72,tcg,128,1,ext4,114748,100244,14504,10060,42,mem-36e8f72.log
+36e8f72,tcg,128,1,ext4,115140,100416,14724,10116,42,mem-36e8f72.log
+v0a,tcg,128,1,ext4,114748,100336,14412,9852,42,mem-v0a.log
+v1a,tcg,128,1,ext4,115140,100584,14556,9984,42,mem-v1a.log
+v1b,tcg,128,1,ext4,115140,100356,14784,9788,41,mem-v1b.log
+v0b,tcg,128,1,ext4,114748,100216,14532,9896,42,mem-v0b.log

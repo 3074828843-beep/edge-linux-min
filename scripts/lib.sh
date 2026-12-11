@@ -3,7 +3,17 @@
 # 本文件不设置 set -e，由调用方决定错误处理策略。
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-OUT_DIR=${OUT_DIR:-$ROOT/output}
+
+# 输出目录解析顺序：显式 OUT_DIR > ROUND 推导 > 仓库内 output/
+# ROUND 的存在是为了「每轮一个干净构建目录」：Buildroot 增量构建不会删除
+# 上一轮装进 target/ 的文件，在同一目录里切配置会让测量结果变成「两轮并集」。
+if [[ -z ${OUT_DIR:-} ]]; then
+    if [[ -n ${ROUND:-} ]]; then
+        OUT_DIR=$HOME/work/output-$ROUND
+    else
+        OUT_DIR=$ROOT/output
+    fi
+fi
 IMAGES_DIR=${IMAGES_DIR:-$OUT_DIR/images}
 LOGS_DIR=${LOGS_DIR:-$ROOT/logs}
 BUILDROOT_DIR=${BUILDROOT_DIR:-$HOME/work/buildroot}

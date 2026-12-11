@@ -113,6 +113,17 @@ wsl --shutdown
 ./scripts/collect_baseline.sh
 ```
 
+### 每轮裁剪必须用独立输出目录
+
+```bash
+ROUND=v1 ./scripts/build.sh          # 输出到 ~/work/output-v1
+ROUND=v1 ./scripts/collect_baseline.sh
+```
+
+原因见 [docs/pitfalls.md](docs/pitfalls.md) 第 6 条：Buildroot 增量构建不会删除上一轮装进 `output/target/` 的文件。在同一目录里反复改配置再测，测到的是「历史并集」，不是当前配置。
+
+代价是每轮多约 15 分钟构建和一倍磁盘（约 14 GB/轮）。换来的是测量可信、产物可并存、随时能重测。**这是本项目最容易翻车的地方，宁慢勿假。**
+
 改配置：
 
 ```bash
