@@ -1,0 +1,202 @@
+     268 ms | [    0.000000] Booting Linux on physical CPU 0x0000000000 [0x410fd034]
+     268 ms | [    0.000000] Linux version 6.18.7 (dev@LAPTOP-EPTSPBB2) (aarch64-buildroot-linux-gnu-gcc.br_real (Buildroot 2026.02.3) 14.3.0, GNU ld (GNU Binutils) 2.44) #1 SMP Fri Dec 11 14:27:37 CST 2026
+     268 ms | [    0.000000] random: crng init done
+     269 ms | [    0.000000] Machine model: linux,dummy-virt
+     269 ms | [    0.000000] efi: UEFI not found.
+     269 ms | [    0.000000] OF: reserved mem: Reserved memory: No reserved-memory node in the DT
+     269 ms | [    0.000000] Zone ranges:
+     269 ms | [    0.000000]   DMA      [mem 0x0000000040000000-0x0000000047ffffff]
+     269 ms | [    0.000000]   DMA32    empty
+     269 ms | [    0.000000]   Normal   empty
+     269 ms | [    0.000000] Movable zone start for each node
+     269 ms | [    0.000000] Early memory node ranges
+     269 ms | [    0.000000]   node   0: [mem 0x0000000040000000-0x0000000047ffffff]
+     270 ms | [    0.000000] Initmem setup node 0 [mem 0x0000000040000000-0x0000000047ffffff]
+     270 ms | [    0.000000] psci: probing for conduit method from DT.
+     270 ms | [    0.000000] psci: PSCIv1.1 detected in firmware.
+     270 ms | [    0.000000] psci: Using standard PSCI v0.2 function IDs
+     270 ms | [    0.000000] psci: Trusted OS migration not required
+     271 ms | [    0.000000] psci: SMC Calling Convention v1.0
+     271 ms | [    0.000000] percpu: Embedded 20 pages/cpu s43864 r8192 d29864 u81920
+     271 ms | [    0.000000] Detected VIPT I-cache on CPU0
+     271 ms | [    0.000000] CPU features: detected: ARM erratum 845719
+     271 ms | [    0.000000] alternatives: applying boot alternatives
+     271 ms | [    0.000000] Kernel command line: root=/dev/vda rw console=ttyAMA0 printk.time=1
+     271 ms | [    0.000000] printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+     271 ms | [    0.000000] Dentry cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+     272 ms | [    0.000000] Inode-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+     272 ms | [    0.000000] software IO TLB: SWIOTLB bounce buffer size adjusted to 0MB
+     272 ms | [    0.000000] software IO TLB: area num 1.
+     272 ms | [    0.000000] software IO TLB: mapped [mem 0x0000000047f1e000-0x0000000047f5e000] (0MB)
+     272 ms | [    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 32768
+     272 ms | [    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+     272 ms | [    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+     273 ms | [    0.000000] rcu: Hierarchical RCU implementation.
+     273 ms | [    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=512 to nr_cpu_ids=1.
+     273 ms | [    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+     273 ms | [    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+     273 ms | [    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+     273 ms | [    0.000000] Root IRQ handler: gic_handle_irq
+     273 ms | [    0.000000] GICv2m: range[mem 0x08020000-0x08020fff], SPI[80:143]
+     273 ms | [    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+     274 ms | [    0.000000] arch_timer: cp15 timer running at 62.50MHz (virt).
+     274 ms | [    0.000000] clocksource: arch_sys_counter: mask: 0x1ffffffffffffff max_cycles: 0x1cd42e208c, max_idle_ns: 881590405314 ns
+     274 ms | [    0.000039] sched_clock: 57 bits at 63MHz, resolution 16ns, wraps every 4398046511096ns
+     274 ms | [    0.006243] Console: colour dummy device 80x25
+     275 ms | [    0.007662] Calibrating delay loop (skipped), value calculated using timer frequency.. 125.00 BogoMIPS (lpj=250000)
+     275 ms | [    0.007859] pid_max: default: 32768 minimum: 301
+     275 ms | [    0.010923] Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+     275 ms | [    0.010957] Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+     275 ms | [    0.032014] cacheinfo: Unable to detect cache hierarchy for CPU 0
+     275 ms | [    0.040141] rcu: Hierarchical SRCU implementation.
+     275 ms | [    0.040173] rcu: 	Max phase no-delay instances is 1000.
+     276 ms | [    0.041567] EFI services will not be available.
+     276 ms | [    0.042271] smp: Bringing up secondary CPUs ...
+     276 ms | [    0.042754] smp: Brought up 1 node, 1 CPU
+     276 ms | [    0.042775] SMP: Total of 1 processors activated.
+     276 ms | [    0.042790] CPU: All CPU(s) started at EL1
+     276 ms | [    0.042837] CPU features: detected: 32-bit EL0 Support
+     276 ms | [    0.042906] CPU features: detected: CRC32 instructions
+     276 ms | [    0.043021] CPU features: detected: PMUv3
+     276 ms | [    0.051558] alternatives: applying system-wide alternatives
+     277 ms | [    0.063843] Memory: 112176K/131072K available (8640K kernel code, 894K rwdata, 2100K rodata, 1152K init, 510K bss, 17476K reserved, 0K cma-reserved)
+     277 ms | [    0.087012] devtmpfs: initialized
+     277 ms | [    0.102217] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+     277 ms | [    0.102679] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)
+     277 ms | [    0.102855] futex hash table entries: 256 (16384 bytes on 1 NUMA nodes, total 16 KiB, linear).
+     277 ms | [    0.103054] 29392 pages in range for non-PLT usage
+     278 ms | [    0.103084] 520912 pages in range for PLT usage
+     278 ms | [    0.104610] DMI not present or invalid.
+     278 ms | [    0.109385] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+     278 ms | [    0.112820] DMA: preallocated 128 KiB GFP_KERNEL pool for atomic allocations
+     278 ms | [    0.112998] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+     278 ms | [    0.113068] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+     279 ms | [    0.115258] thermal_sys: Registered thermal governor 'step_wise'
+     279 ms | [    0.116749] cpuidle: using governor menu
+     279 ms | [    0.117437] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+     279 ms | [    0.117937] ASID allocator initialised with 65536 entries
+     279 ms | [    0.118305] Serial: AMBA PL011 UART driver
+     279 ms | [    0.142214] 9000000.pl011: ttyAMA0 at MMIO 0x9000000 (irq = 13, base_baud = 0) is a PL011 rev1
+     280 ms | [    0.144546] printk: console [ttyAMA0] enabled
+     291 ms | [    0.168345] ACPI: Interpreter disabled.
+     291 ms | [    0.169266] iommu: Default domain type: Translated
+     291 ms | [    0.169312] iommu: DMA domain TLB invalidation policy: strict mode
+     292 ms | [    0.170511] SCSI subsystem initialized
+     301 ms | [    0.171701] pps_core: LinuxPPS API ver. 1 registered
+     301 ms | [    0.171725] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+     301 ms | [    0.171783] PTP clock support registered
+     302 ms | [    0.180069] vgaarb: loaded
+     304 ms | [    0.181037] clocksource: Switched to clocksource arch_sys_counter
+     304 ms | [    0.182205] pnp: PnP ACPI: disabled
+     328 ms | [    0.197505] NET: Registered PF_INET protocol family
+     328 ms | [    0.198723] IP idents hash table entries: 2048 (order: 2, 16384 bytes, linear)
+     328 ms | [    0.203020] tcp_listen_portaddr_hash hash table entries: 256 (order: 0, 4096 bytes, linear)
+     328 ms | [    0.203097] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+     328 ms | [    0.203152] TCP established hash table entries: 1024 (order: 1, 8192 bytes, linear)
+     328 ms | [    0.203261] TCP bind hash table entries: 1024 (order: 3, 32768 bytes, linear)
+     328 ms | [    0.203361] TCP: Hash tables configured (established 1024 bind 1024)
+     328 ms | [    0.203976] UDP hash table entries: 256 (order: 2, 16384 bytes, linear)
+     328 ms | [    0.204118] UDP-Lite hash table entries: 256 (order: 2, 16384 bytes, linear)
+     329 ms | [    0.204764] NET: Registered PF_UNIX/PF_LOCAL protocol family
+     329 ms | [    0.205165] PCI: CLS 0 bytes, default 64
+     334 ms | [    0.210164] workingset: timestamp_bits=46 max_order=15 bucket_order=0
+     334 ms | [    0.211633] fuse: init (API version 7.45)
+     336 ms | [    0.214114] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 249)
+     336 ms | [    0.214245] io scheduler mq-deadline registered
+     336 ms | [    0.214298] io scheduler kyber registered
+     340 ms | [    0.216201] pci-host-generic 4010000000.pcie: host bridge /pcie@10000000 ranges:
+     340 ms | [    0.216769] pci-host-generic 4010000000.pcie:       IO 0x003eff0000..0x003effffff -> 0x0000000000
+     340 ms | [    0.217246] pci-host-generic 4010000000.pcie:      MEM 0x0010000000..0x003efeffff -> 0x0010000000
+     340 ms | [    0.217287] pci-host-generic 4010000000.pcie:      MEM 0x8000000000..0xffffffffff -> 0x8000000000
+     340 ms | [    0.217782] pci-host-generic 4010000000.pcie: Memory resource size exceeds max for 32 bits
+     353 ms | [    0.218844] pci-host-generic 4010000000.pcie: ECAM at [mem 0x4010000000-0x401fffffff] for [bus 00-ff]
+     353 ms | [    0.220287] pci-host-generic 4010000000.pcie: PCI host bridge to bus 0000:00
+     353 ms | [    0.220527] pci_bus 0000:00: root bus resource [bus 00-ff]
+     353 ms | [    0.220577] pci_bus 0000:00: root bus resource [io  0x0000-0xffff]
+     353 ms | [    0.220615] pci_bus 0000:00: root bus resource [mem 0x10000000-0x3efeffff]
+     354 ms | [    0.220626] pci_bus 0000:00: root bus resource [mem 0x8000000000-0xffffffffff]
+     354 ms | [    0.221902] pci 0000:00:00.0: [1b36:0008] type 00 class 0x060000 conventional PCI endpoint
+     354 ms | [    0.225568] pci 0000:00:01.0: [1af4:1000] type 00 class 0x020000 conventional PCI endpoint
+     354 ms | [    0.225830] pci 0000:00:01.0: BAR 0 [io  0x0000-0x001f]
+     354 ms | [    0.225896] pci 0000:00:01.0: BAR 1 [mem 0x00000000-0x00000fff]
+     354 ms | [    0.225924] pci 0000:00:01.0: BAR 4 [mem 0x00000000-0x00003fff 64bit pref]
+     354 ms | [    0.226005] pci 0000:00:01.0: ROM [mem 0x00000000-0x0003ffff pref]
+     354 ms | [    0.226390] pci 0000:00:02.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+     354 ms | [    0.226433] pci 0000:00:02.0: BAR 0 [io  0x0000-0x007f]
+     355 ms | [    0.226448] pci 0000:00:02.0: BAR 1 [mem 0x00000000-0x00000fff]
+     355 ms | [    0.226463] pci 0000:00:02.0: BAR 4 [mem 0x00000000-0x00003fff 64bit pref]
+     355 ms | [    0.228287] pci 0000:00:01.0: ROM [mem 0x10000000-0x1003ffff pref]: assigned
+     355 ms | [    0.228525] pci 0000:00:01.0: BAR 4 [mem 0x8000000000-0x8000003fff 64bit pref]: assigned
+     355 ms | [    0.228687] pci 0000:00:02.0: BAR 4 [mem 0x8000004000-0x8000007fff 64bit pref]: assigned
+     355 ms | [    0.228732] pci 0000:00:01.0: BAR 1 [mem 0x10040000-0x10040fff]: assigned
+     355 ms | [    0.228791] pci 0000:00:02.0: BAR 1 [mem 0x10041000-0x10041fff]: assigned
+     355 ms | [    0.228818] pci 0000:00:02.0: BAR 0 [io  0x1000-0x107f]: assigned
+     356 ms | [    0.228853] pci 0000:00:01.0: BAR 0 [io  0x1080-0x109f]: assigned
+     356 ms | [    0.229280] pci_bus 0000:00: resource 4 [io  0x0000-0xffff]
+     356 ms | [    0.229321] pci_bus 0000:00: resource 5 [mem 0x10000000-0x3efeffff]
+     356 ms | [    0.229333] pci_bus 0000:00: resource 6 [mem 0x8000000000-0xffffffffff]
+     365 ms | [    0.241633] virtio-pci 0000:00:01.0: enabling device (0000 -> 0003)
+     367 ms | [    0.244747] virtio-pci 0000:00:02.0: enabling device (0000 -> 0003)
+     413 ms | [    0.290166] virtio_blk virtio1: 1/0/0 default/read/poll queues
+     424 ms | [    0.302137] virtio_blk virtio1: [vda] 122880 512-byte logical blocks (62.9 MB/60.0 MiB)
+     454 ms | [    0.330327] rtc-pl031 9010000.pl031: registered as rtc0
+     454 ms | [    0.331046] rtc-pl031 9010000.pl031: setting system clock to 2026-12-11T06:32:20 UTC (1796970740)
+     461 ms | [    0.336772] hw perfevents: enabled with armv8_pmuv3 PMU driver, 7 (0,8000003f) counters available
+     461 ms | [    0.338709] NET: Registered PF_INET6 protocol family
+     470 ms | [    0.345284] Segment Routing with IPv6
+     470 ms | [    0.345437] In-situ OAM (IOAM) with IPv6
+     470 ms | [    0.345691] sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+     470 ms | [    0.347455] NET: Registered PF_PACKET protocol family
+     470 ms | [    0.347567] NET: Registered PF_KEY protocol family
+     476 ms | [    0.349125] NET: Registered PF_VSOCK protocol family
+     484 ms | [    0.355111] registered taskstats version 1
+     489 ms | [    0.364634] clk: Disabling unused clocks
+     489 ms | [    0.365427] PM: genpd: Disabling unused power domains
+     494 ms | [    0.371552] check access for rdinit=/init failed: -2, ignoring
+     542 ms | [    0.419932] EXT4-fs (vda): recovery complete
+     546 ms | [    0.423293] EXT4-fs (vda): mounted filesystem 9b7eea83-a694-4de4-a9f5-efcaa038618f r/w with ordered data mode. Quota mode: disabled.
+     546 ms | [    0.423727] VFS: Mounted root (ext4 filesystem) on device 254:0.
+     566 ms | [    0.425778] devtmpfs: mounted
+     566 ms | [    0.443800] Freeing unused kernel memory: 1152K
+     567 ms | [    0.445173] Run /sbin/init as init process
+     675 ms | [    0.553555] EXT4-fs (vda): re-mounted 9b7eea83-a694-4de4-a9f5-efcaa038618f.
+     775 ms | Seeding 256 bits without crediting
+     779 ms | Saving 256 bits of creditable seed for next boot
+     820 ms | Starting syslogd: OK
+     839 ms | Starting klogd: OK
+     906 ms | Running sysctl: OK
+    1052 ms | Starting network: udhcpc: started, v1.37.0
+    1108 ms | udhcpc: broadcasting discover
+    1125 ms | udhcpc: broadcasting select for 10.0.2.15, server 10.0.2.2
+    1139 ms | udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+    1153 ms | deleting routers
+    1186 ms | adding dns 10.0.2.3
+    1197 ms | OK
+    1211 ms | Starting crond: OK
+    1327 ms | 
+    1328 ms | Welcome to Buildroot
+    1330 ms | buildroot login: root
+    1364 ms | # stty -echo 2>/dev/null; echo __WB_SHELL_OK__
+    1373 ms | __WB_SHELL_OK__
+    1374 ms | # __WB_B__
+    1380 ms | MemTotal:         114748 kB
+    1381 ms | MemFree:          100536 kB
+    1381 ms | MemAvailable:     100384 kB
+    1381 ms | Buffers:             352 kB
+    1381 ms | Cached:             2784 kB
+    1381 ms | Slab:               6320 kB
+    1381 ms | SReclaimable:        636 kB
+    1382 ms | SUnreclaim:         5684 kB
+    1382 ms | KernelStack:         688 kB
+    1382 ms | PageTables:          380 kB
+    1383 ms | __WB_E__0
+    1384 ms | # __WB_B__
+    1390 ms |               total        used        free      shared  buff/cache   available
+    1391 ms | Mem:            112          10          98           0           4          98
+    1392 ms | Swap:             0           0           0
+    1392 ms | __WB_E__0
+    1395 ms | # __WB_B__
+    1642 ms | SUM_RSS_KB=9816
+    1642 ms | PROC_COUNT=42
+    1642 ms | __WB_E__0
+    1660 ms | # [    1.538180] reboot: Power down

@@ -1,0 +1,2 @@
+name: EDGE_MIN
+desc: 低资源边缘设备最小 ARM64 Linux 系统（QEMU 验证）

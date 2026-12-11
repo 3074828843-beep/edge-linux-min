@@ -1,0 +1,20 @@
+# Buildroot 构建产物
+/output/
+/output-*/
+
+# Buildroot 源码（体积大，由 scripts/build.sh 按 buildroot.version 拉取）
+/buildroot/
+
+# 构建日志：Volume 大，作为 Release 附件而非提交内容
+/logs/build-*.log
+
+# 临时文件
+*.swp
+*.tmp
+.DS_Store
+__pycache__/
+*.pyc
+
+# 编辑器
+.vscode/
+.idea/

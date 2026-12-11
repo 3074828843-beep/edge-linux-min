@@ -1,0 +1,16 @@
+# 全部文本文件强制 LF。脚本要在 WSL/Linux 里执行，CRLF 会导致
+# "bad interpreter: /usr/bin/env: 'bash\r'" 这类极难排查的错误。
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.py   text eol=lf
+Makefile text eol=lf
+
+# 二进制产物不做行尾转换
+*.png  binary
+*.jpg  binary
+*.ext4 binary
+*.cpio binary
+*.gz   binary
+*.xz   binary
+*.gpg  binary
