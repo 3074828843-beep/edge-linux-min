@@ -1,2 +1,2 @@
 tag,accel,mem_mb,rootfs_kind,samples,min_ms,median_ms,max_ms,mean_ms
-2026-12-11T15:17:27+08:00,v0b,tcg,128,ext4,7,1204,1261,1340,1265
+2026-12-12T14:45:51+08:00,v1b,tcg,128,ext4,7,1081,1102,1223,1118
