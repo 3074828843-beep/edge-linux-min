@@ -16,6 +16,10 @@ BR2_LINUX_KERNEL=y
 # 对 arm64 的 Image 无效（实测改了产物不变），别用错。
 # 代价是启动多一段解压，见 docs/decision-table.md 的压缩取舍实验。
 BR2_LINUX_KERNEL_IMAGEGZ=y
+
+# 功能底线：MQTT 上报。用自研最小客户端而不是 mosquitto-clients，
+# 后者链接 libssl/libcrypto，光这两个就约 1 MB，等于把前几轮省下的全吐回去。
+BR2_PACKAGE_WB_REPORT=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.7"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y

@@ -23,6 +23,7 @@ export ROOT OUT_DIR IMAGES_DIR LOGS_DIR BUILDROOT_DIR BR2_DL_DIR JOBS
 
 log()  { printf '\033[34m[%s]\033[0m %s\n' "$(date +%H:%M:%S)" "$*"; }
 info() { printf '\033[36m  -> %s\033[0m\n' "$*"; }
+ok()   { printf '\033[32m[OK] %s\033[0m\n' "$*"; }
 warn() { printf '\033[33m[WARN] %s\033[0m\n' "$*" >&2; }
 die()  { printf '\033[31m[FAIL] %s\033[0m\n' "$*" >&2; exit 1; }
 

@@ -1,3 +1,3 @@
 # 自定义包的 Kconfig 入口。
-# 当前为空：项目只做裁剪和配置，不改上游包。
-# 若后续加入自研包，在此 source 它的 Config.in，才能出现在 menuconfig 里。
+# 新增自研包时，在下面对应加 source 语句，包才会出现在 menuconfig 里。
+source "$BR2_EXTERNAL_EDGE_MIN_PATH/package/wb-report/Config.in"

@@ -31,11 +31,13 @@ KERNEL_VER=$( { [[ $KERNEL_IMG == *.gz ]] && zcat "$KERNEL_IMG" || cat "$KERNEL_
 KERNEL_VER=${KERNEL_VER%%$'\n'*}
 [[ -n $KERNEL_VER ]] || KERNEL_VER="Linux version 未知"
 
-# 根文件系统未压缩体积与文件数（用 tar 清单，不需要 root 挂载）
+# 根文件系统未压缩体积与文件数。
+# 体积用「内容合计」（tar 内所有文件 size 之和），不用 tar 归档大小——
+# 归档每条目有约 1.5KB 头部开销，条目多的版本会虚高（见 docs/baseline.md 口径说明）。
 ROOTFS_TAR="$IMAGES_DIR/rootfs.tar"
 if [[ -f $ROOTFS_TAR ]]; then
-    TAR_BYTES=$(stat -c %s "$ROOTFS_TAR")
-    TAR_FILES=$(tar -tf "$ROOTFS_TAR" 2>/dev/null | wc -l)
+    TAR_BYTES=$(tar -tvf "$ROOTFS_TAR" | awk '{s += $3} END {printf "%d", s}')
+    TAR_FILES=$(tar -tf "$ROOTFS_TAR" | wc -l)
 else
     TAR_BYTES=0
     TAR_FILES=0

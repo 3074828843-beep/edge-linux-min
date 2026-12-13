@@ -1,0 +1,5 @@
+file	bytes	KB
+3730287	Image.gz
+8388608	rootfs.ext2
+8388608	rootfs.ext4
+1710080	rootfs.tar
