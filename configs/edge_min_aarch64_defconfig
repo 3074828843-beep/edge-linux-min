@@ -9,6 +9,13 @@ BR2_SYSTEM_DHCP="eth0"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="board/qemu/post-image.sh"
 BR2_ROOTFS_POST_SCRIPT_ARGS="$(BR2_DEFCONFIG)"
 BR2_LINUX_KERNEL=y
+# 内核镜像压缩：未压缩 Image 8.5 MB，Image.gz 3.6 MB，flash 占用差 2.3 倍。
+# 用 Buildroot 原生选项 BR2_LINUX_KERNEL_IMAGEGZ，产物直接落在 images/Image.gz，
+# 而不是靠手工拷贝——那样就不是可复现构建了。
+# 注意：BR2_LINUX_KERNEL_ZSTD/GZIP 那两个选项只影响 ARM32 的 zImage，
+# 对 arm64 的 Image 无效（实测改了产物不变），别用错。
+# 代价是启动多一段解压，见 docs/decision-table.md 的压缩取舍实验。
+BR2_LINUX_KERNEL_IMAGEGZ=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.7"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
@@ -16,6 +23,9 @@ BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="board/qemu/aarch64-virt/linux.config"
 BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
 BR2_TARGET_ROOTFS_EXT2=y
 BR2_TARGET_ROOTFS_EXT2_4=y
+# 配置修正，不是优化：上游写死 60M，而实际内容只有 1.3MB，其余全是空洞。
+# 决策表里单列为「配置修正 C.1」，不计入任何体积收益。
+BR2_TARGET_ROOTFS_EXT2_SIZE="8M"
 BR2_PACKAGE_HOST_QEMU=y
 BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE=y
 
@@ -25,7 +35,7 @@ BR2_TARGET_ROOTFS_TAR=y
 
 # 内核配置片段：叠加在上游 linux.config 之上，改动全部留在本仓库
 # $(BR2_EXTERNAL_EDGE_MIN_PATH) 由 Buildroot 在解析 Kconfig 时展开为本仓库绝对路径
-BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4-hardware.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4b-software.config"
 
 # BusyBox 配置片段：去掉无关 applet
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v2-no-unused-applets.config"

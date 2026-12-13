@@ -94,7 +94,44 @@
 
 > **反例记录**：中途曾在原构建目录做「清空片段再恢复」的回退实验，得到 v1 启动 1 157 ms、比基线快 134 ms。事后证明是两件事叠加的假象——① 基线是 20 分钟前测的，宿主状态不同；② 原目录回退导致 rootfs 被上一轮残留污染（见 pitfalls 第 6、7 条）。**这两个教训比这一轮省下的 460 KB 更有价值。**
 
-**代价（必须写进报告的限制）**：关掉 `CONFIG_MODULES` 后，任何新硬件都需要重新编译内核，无法在运行时 `modprobe`。对通用开发板不可接受；只在「硬件固定、镜像固化」的量产设备上成立。
+**代价**：关掉 `CONFIG_MODULES` 后，任何新硬件都需要重新编译内核，无法在运行时 `modprobe`。对通用开发板不可接受；只在「硬件固定、镜像固化」的量产设备上成立。
+
+### 第 2 轮之二：内核子系统裁剪（v4）
+
+上游 `linux.config` 只有 76 行，其余全是 Kconfig 默认值，结果是 1121 个 `=y` 符号、Image 12.5 MB，里面装着大量 x86/通用架构的遗留。
+
+分成两个片段：`v4-hardware.config`（QEMU virt 上不存在的硬件）、`v4b-software.config`（业务用不到的软件框架）。
+
+| 波次 | 砍掉的类 | Image | 变化 |
+| --- | --- | --- | --- |
+| v3 起点 | — | 12 542 KB | — |
+| v4a 硬件 | ACPI / SCSI / ATA / USB / I2C / 输入 / HID / DRM / 温控 / hwmon | 10 558 KB | −1 984 KB |
+| v4b 软件 | VT（连带 INPUT/SERIO）、CGROUPS、命名空间、SUSPEND/PM、PERF/KPROFILING/TASKSTATS/SECCOMP、SYSVIPC、THP、SWAP、COMPAT、VEXPRESS、SMMU、MAILBOX、TPM、FW_CFG、VSOCKETS、NET_SCHED、DUMMY/MACVLAN、FUSE/VIRTIO_FS、AIO/COREDUMP | **8 480 KB** | 再 −2 078 KB |
+
+**合计 Image 12 542 → 8 480 KB（−32.4%），flash 总量（Image + rootfs 内容）13 865 → 9 803 KB（−29.3%）。**
+
+**三个关键判断：**
+
+1. **`CONFIG_PCI` 关不掉，而且不该硬关**。查 `/proc/interrupts` 发现 virtio 挂在 PCIe 上（`GICv2m-PCI-MSIX-0000:00:02.0`），`CONFIG_PCI=n` 会让磁盘和网卡一起消失。要关必须改 QEMU 命令行改用 virtio-mmio 设备，代价是启动命令不再通用。**结论：为省几百 KB 破坏通用启动方式，不值得。**
+2. **`CONFIG_INPUT` 关不掉是因为 `VT` 在 `select` 它**。而 `VT` 的提示符被 `if EXPERT` 挡住，所以关闭顺序是：先 `CONFIG_EXPERT=y`，再 `# CONFIG_VT is not set`。串口控制台属于 TTY 不属于 VT，登录不受影响（已启动验证）。**这条再次印证 v1 的教训：先看依赖图，再动手。**
+3. **不要用 `make localmodconfig` 这类自动工具**。它靠在运行系统里 `lsmod` 推断需求，QEMU 环境既无模块也无真实硬件枚举，自动生成会把 virtio 一起砍掉 → 直接 Kernel panic。固定功能设备的裁剪只能按「这台机器有什么」逐类判断。
+
+**没达到原定 ≤6 500 KB 的原因**：剩下的是内核核心——内存管理、调度器、TCP/IP 栈、ext4、以及关不掉的 PCI/virtio。继续砍只能动 `KALLSYMS`（会让 oops 无法解析，排障成本上升，不划算）或 `SMP`（放弃多核，与后续压测冲突）。**收益已进入递减区，转压缩。**
+
+### 第 2 轮之三：内核镜像压缩（v5）
+
+| 项 | v4（未压缩 Image） | v5（Image.gz） | 变化 |
+| --- | --- | --- | --- |
+| 内核镜像 | 8 480 KB | **3 642 KB** | −4 838 KB（−57%） |
+| rootfs 内容 | 1 322 KB | 1 322 KB | 0 |
+| flash 总量 | 9 803 KB | **4 964 KB** | −49.4% |
+| 启动中位数 | 1 119 / 1 104 ms | 1 118 / 1 167 ms | 无可测差异 |
+
+**必须写进报告的限定**：QEMU 下压缩内核不增加启动时间，是因为 **QEMU 的 `-kernel` 加载器在宿主侧用原生代码解压**，客户机里根本没有解压动作。实板上由 bootloader 或内核自解压，这段代价才会出现，且与解压算法、flash 读取速度相关。**所以这个实验只能证明体积收益，不能证明「压缩不影响启动」——后者必须在实板或带自解压的引导流程里测。**
+
+用 `BR2_LINUX_KERNEL_IMAGEGZ=y`（Buildroot 原生选项，产物直接落 `images/Image.gz`），不是手工拷贝——否则就不叫可复现构建。
+
+> 踩坑：`BR2_LINUX_KERNEL_ZSTD/GZIP` 只影响 ARM32 的 `zImage`，对 arm64 的 `Image` 无效，改完产物不变。另外改这类 `BR2_LINUX_KERNEL_*` 选项**不会**自动重编内核（只有片段文件变化才会触发），必须显式 `make linux-rebuild`。
 
 **这一轮的三个判断，比数字本身值钱：**
 
@@ -124,7 +161,7 @@
 
 | # | 改动 | 账面变化 | 真实情况 | 提交 |
 | --- | --- | --- | --- | --- |
-| C.1 | `BR2_TARGET_ROOTFS_EXT2_SIZE` 60M → 8M | −52 MB | 那 52 MB 是空洞，不是内容 | — |
+| C.1 | `BR2_TARGET_ROOTFS_EXT2_SIZE` 60M → 8M | −52 MB | 那 52 MB 是空洞，不是内容。内容一直是 1.3 MB 量级，改的是分区尺寸这个数字 | `5a035e4` 起 |
 
 ## 三、被否决的裁剪（同样重要）
 

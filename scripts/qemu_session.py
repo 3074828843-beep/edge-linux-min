@@ -46,7 +46,7 @@ class QemuSession:
         self.extra_append = extra_append
         self.echo = QemuSession.ECHO if echo is None else echo
 
-        self.kernel = os.path.join(self.images, "Image")
+        self.kernel = os.path.join(self.images, self._kernel_name())
         self.rootfs = os.path.join(
             self.images, "rootfs.ext4" if kind == "ext4" else "rootfs.cpio")
 
@@ -68,6 +68,16 @@ class QemuSession:
         if os.uname().machine in ("aarch64", "arm64") and os.access("/dev/kvm", os.W_OK):
             return "kvm"
         return "tcg"
+
+    def _kernel_name(self):
+        """内核镜像可能是 Image 或 Image.gz（BR2_LINUX_KERNEL_IMAGEGZ）。
+        QEMU 的 arm64 引导代码能解压 gzip 内核，两种都直接 -kernel 引导。"""
+        explicit = os.environ.get("KERNEL_NAME")
+        if explicit:
+            return explicit
+        if os.path.isfile(os.path.join(self.images, "Image.gz")):
+            return "Image.gz"
+        return "Image"
 
     @staticmethod
     def _qemu_bin():

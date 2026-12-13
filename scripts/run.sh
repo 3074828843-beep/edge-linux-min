@@ -13,11 +13,12 @@ KIND=$(rootfs_kind)
 ROOTFS=$(rootfs_path)
 [[ -f $ROOTFS ]] || die "找不到根文件系统 $ROOTFS"
 
+KERNEL=$(kernel_image)
 QEMU_ARGS=(
     -M virt
     -m "${MEM_MB}M"
     -smp "$SMP"
-    -kernel "$IMAGES_DIR/Image"
+    -kernel "$KERNEL"
     -nographic
     -no-reboot
 )

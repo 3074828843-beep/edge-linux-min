@@ -32,8 +32,21 @@ require_cmd() {
     command -v "$1" >/dev/null 2>&1 || die "缺少命令: $1（见 ./scripts/env_check.sh）"
 }
 
+# 内核镜像文件名：可能是 Image（未压缩）或 Image.gz（BR2_LINUX_KERNEL_IMAGEGZ）
+# QEMU 的 arm64 引导代码支持解压 gzip 内核，所以两种都能直接 -kernel 引导。
+kernel_image() {
+    if [[ -n ${KERNEL_NAME:-} ]]; then
+        printf '%s' "$IMAGES_DIR/$KERNEL_NAME"
+    elif [[ -f $IMAGES_DIR/Image.gz ]]; then
+        printf '%s' "$IMAGES_DIR/Image.gz"
+    else
+        printf '%s' "$IMAGES_DIR/Image"
+    fi
+}
+
 require_images() {
-    [[ -f $IMAGES_DIR/Image ]] || die "找不到 $IMAGES_DIR/Image，请先运行 ./scripts/build.sh"
+    local k; k=$(kernel_image)
+    [[ -f $k ]] || die "找不到内核镜像（$k），请先运行 ./scripts/build.sh"
 }
 
 # QEMU 选择：优先用 Buildroot 随构建产出的 host-qemu。
@@ -87,8 +100,9 @@ rootfs_path() {
 # 不解引用只会得到一个「11 B 的镜像」这种荒谬数字。
 image_sizes() {
     local f
-    for f in "$IMAGES_DIR"/Image "$IMAGES_DIR"/rootfs.ext2 "$IMAGES_DIR"/rootfs.ext4 \
-             "$IMAGES_DIR"/rootfs.cpio "$IMAGES_DIR"/rootfs.squashfs "$IMAGES_DIR"/rootfs.tar; do
+    for f in "$IMAGES_DIR"/Image "$IMAGES_DIR"/Image.gz "$IMAGES_DIR"/rootfs.ext2 \
+             "$IMAGES_DIR"/rootfs.ext4 "$IMAGES_DIR"/rootfs.cpio \
+             "$IMAGES_DIR"/rootfs.squashfs "$IMAGES_DIR"/rootfs.tar; do
         [[ -e $f ]] || continue
         printf '%s\t%s\n' "$(stat -Lc %s "$f")" "$(basename "$f")"
     done

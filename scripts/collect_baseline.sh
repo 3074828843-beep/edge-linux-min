@@ -21,11 +21,13 @@ log "过程留档目录: $DIR"
     image_sizes
 } > "$DIR/sizes.txt"
 
-IMG_BYTES=$(stat -Lc %s "$IMAGES_DIR/Image")
+KERNEL_IMG=$(kernel_image)
+IMG_BYTES=$(stat -Lc %s "$KERNEL_IMG")
 # 注意两点：
 #  1) 不能用 | head -1 截断 strings 的长输出——SIGPIPE 会让 pipefail 判定整条赋值失败
 #  2) grep -m1 已能停下，再多截一次会命中多行，表格里就会出现「版本\n未知」
-KERNEL_VER=$(strings "$IMAGES_DIR/Image" 2>/dev/null | grep -m1 -oE 'Linux version [0-9][^ ]*' || true)
+KERNEL_VER=$( { [[ $KERNEL_IMG == *.gz ]] && zcat "$KERNEL_IMG" || cat "$KERNEL_IMG"; } 2>/dev/null \
+    | strings | grep -m1 -oE 'Linux version [0-9][^ ]*' || true)
 KERNEL_VER=${KERNEL_VER%%$'\n'*}
 [[ -n $KERNEL_VER ]] || KERNEL_VER="Linux version 未知"
 
