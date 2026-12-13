@@ -35,6 +35,38 @@
 
 **未做但可做的下一步**：`FEATURE_*` 选项精简（如 `FEATURE_LS_COLOR`、`FEATURE_FIND_EXEC`、`FEATURE_TAR_*` 已随 applet 消失，但保留的 applet 仍带着一堆可选特性）。预计再省 50–80 KB，收益递减，留到有余力时做。
 
+### 第 1 轮之二：C 库替换（glibc → musl）
+
+一行配置 `BR2_TOOLCHAIN_BUILDROOT_MUSL=y`，代价是整条工具链重编（本轮干净构建 21 分钟）。
+
+| 项 | v2（glibc） | v3（musl） | 变化 |
+| --- | --- | --- | --- |
+| 内容合计 | 3 272 KB | **1 322 KB** | −1 950 KB（−59.6%） |
+| 条目 | 222 | 211 | −11 |
+| libc 相关文件合计 | 2 768 KB | 865 KB | −1 903 KB |
+| Image | 12 542 KB | 12 542 KB | 0（与内核无关） |
+| 启动中位数 | 1 337 ms（1 328 / 1 346） | 1 216 ms（1 216 / 1 216） | −121 ms（−9.1%） |
+| 常驻内存 | 13.9 MB | 12.9 MB | −1.0 MB |
+
+**libc 那一堆到底省在哪：**
+
+| 文件 | glibc | musl |
+| --- | --- | --- |
+| `libc.so` | 1 576 KB（`libc.so.6`） | **714 KB** |
+| `libm.so` | 577 KB | 无（数学函数在 libc 内） |
+| `libmvec.so` | 201 KB | 无（向量数学库是 glibc 特有） |
+| `ld-linux-aarch64.so.1` | 197 KB 独立文件 | **0 字节软链**，加载器就是 `libc.so` 本身 |
+| `libresolv.so` | 54 KB | 无（DNS 解析在 libc 内） |
+| `libatomic` + `libgcc_s` | 163 KB | 151 KB |
+
+三个关键点：
+
+1. **省的最大一块不是「libc 更小」，而是「文件更少」**。glibc 把数学库、向量数学库、DNS 解析、动态加载器拆成独立 `.so`，musl 全部并进 `libc.so`。做体积预算时，**库的拆分粒度比库的实现更影响镜像大小**。
+2. **启动快了 121 ms，原因可解释**：动态加载器少映射 4 个 `.so`、少做一批重定位。这不是玄学，是 `ldd` 数量的直接后果。
+3. **这一轮改变了项目的主战场**。内容降到 1 322 KB 后，Image（12 542 KB）占了 flash 总量（内容 + Image ≈ 13.9 MB）的 **90%**。再往下抠 rootfs 收益已经很小，**下一步必须转向内核配置**。
+
+**代价**：musl 不追求 glibc 的行为兼容——NSS（`/etc/nsswitch.conf` 那套）、`iconv` 字符集转换、部分 locale 行为、`malloc` 性能特征都不同。本项目只有 busybox + 一个上报程序，不受影响；但换成依赖第三方闭源 `.so` 的系统就必须谨慎，那些库通常只按 glibc 编译。
+
 ### 第 2 轮：内核裁剪
 
 改动全部通过 `BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES` 叠加，不修改上游 `board/qemu/aarch64-virt/linux.config`。

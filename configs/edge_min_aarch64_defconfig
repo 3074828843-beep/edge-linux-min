@@ -29,3 +29,11 @@ BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu
 
 # BusyBox 配置片段：去掉无关 applet
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v2-no-unused-applets.config"
+
+# C 库换成 musl。
+# 理由是体积：glibc 在目标系统里要装 libc.so.6 + libm + libmvec + ld-linux
+# 合计约 2.6 MB，占整个根文件系统内容的 81%；musl 把数学库并进 libc，
+# 动态加载器也不再是单独文件，同一套功能约 0.7 MB。
+# 代价：musl 不追求 glibc 的 ABI/行为兼容（NSS、iconv、部分 locale 行为不同），
+# 对本项目「busybox + 一个上报程序」的组成没有影响，但换成有第三方闭源库的系统就要慎重。
+BR2_TOOLCHAIN_BUILDROOT_MUSL=y
