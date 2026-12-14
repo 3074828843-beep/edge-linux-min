@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -98,19 +99,53 @@ static double now_ms(void)
     return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
 }
 
+/* 读一个完整 MQTT 报文：首字节 + 变长剩余长度 + 载荷。
+ * 返回报文总长（含首字节），失败返回 -1，超时返回 -2。 */
+static int read_packet(int fd, unsigned char *buf, int cap)
+{
+    if (read_all(fd, buf, 1) < 0)
+        return (errno == EAGAIN || errno == EWOULDBLOCK) ? -2 : -1;
+
+    size_t remain = 0;
+    int shift = 0, pos = 1;
+    for (;;) {
+        unsigned char b;
+        if (read_all(fd, &b, 1) < 0)
+            return (errno == EAGAIN || errno == EWOULDBLOCK) ? -2 : -1;
+        buf[pos++] = b;
+        remain |= (size_t)(b & 0x7f) << shift;
+        if (!(b & 0x80))
+            break;
+        shift += 7;
+        if (shift > 21 || pos >= cap)
+            return -1;
+    }
+    if ((int)(pos + remain) > cap)
+        return -1;
+    if (remain > 0 && read_all(fd, buf + pos, (int)remain) < 0)
+        return (errno == EAGAIN || errno == EWOULDBLOCK) ? -2 : -1;
+    return pos + (int)remain;
+}
+
 static void die(const char *what)
 {
     fprintf(stderr, "wb-report: %s: %s\n", what, strerror(errno));
     exit(1);
 }
 
+static int cmp_double(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
 int main(int argc, char **argv)
 {
     const char *host = NULL, *topic = DEFAULT_TOPIC, *msg = DEFAULT_MSG;
-    const char *client_id = DEFAULT_CLIENT;
-    int port = DEFAULT_PORT, count = 1, interval_ms = 0, opt;
+    const char *client_id = DEFAULT_CLIENT, *reply_topic = NULL;
+    int port = DEFAULT_PORT, count = 1, interval_ms = 0, ping = 0, opt;
 
-    while ((opt = getopt(argc, argv, "h:p:t:m:n:i:c:")) != -1) {
+    while ((opt = getopt(argc, argv, "h:p:t:m:n:i:c:Pr:")) != -1) {
         switch (opt) {
         case 'h': host = optarg; break;
         case 'p': port = atoi(optarg); break;
@@ -119,8 +154,11 @@ int main(int argc, char **argv)
         case 'n': count = atoi(optarg); break;
         case 'i': interval_ms = atoi(optarg); break;
         case 'c': client_id = optarg; break;
+        case 'P': ping = 1; break;
+        case 'r': reply_topic = optarg; break;
         default:
-            fprintf(stderr, "用法: wb-report -h <broker> [-p 端口] [-t 主题] [-m 消息] [-n 次数] [-i 间隔ms] [-c 客户端ID]\n");
+            fprintf(stderr, "用法: wb-report -h <broker> [-p 端口] [-t 主题] [-m 消息] [-n 次数] [-i 间隔ms] [-c 客户端ID]\n"
+                            "      wb-report -h <broker> -P [-t 请求主题] [-r 回显主题] [-n 次数] [-i 间隔ms]  # 测 RTT\n");
             return 2;
         }
     }
@@ -190,6 +228,101 @@ int main(int argc, char **argv)
     if (ack[3] != 0x00) {
         fprintf(stderr, "wb-report: 连接被拒绝，返回码 %d\n", ack[3]);
         return 1;
+    }
+
+    /* ---- ping 模式：测 MQTT 层端到端往返时延 ---- */
+    if (ping) {
+        if (!reply_topic)
+            reply_topic = "edge/pong";
+
+        /* SUBSCRIBE：固定头 0x82，载荷 = 报文ID(2) + 主题(2+n) + QoS(1) */
+        size_t sbody = 2 + 2 + strlen(reply_topic) + 1;
+        pos = 0;
+        pkt[pos++] = 0x82;
+        pos += put_varint(pkt + pos, sbody);
+        pkt[pos++] = 0x00;
+        pkt[pos++] = 0x01;
+        pos += put_str(pkt + pos, reply_topic);
+        pkt[pos++] = 0x00;
+        if (send_all(fd, pkt, pos) < 0)
+            die("发送 SUBSCRIBE 失败");
+
+        unsigned char suback[16];
+        int sn = read_packet(fd, suback, sizeof(suback));
+        if (sn < 0 || suback[0] != 0x90) {
+            fprintf(stderr, "wb-report: SUBACK 异常\n");
+            return 1;
+        }
+
+        /* 回显超时 5 秒：超时计为丢包，不无限等 */
+        struct timeval tv;
+        tv.tv_sec = 5;
+        tv.tv_usec = 0;
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
+        double *samples = calloc((size_t)count, sizeof(double));
+        if (!samples)
+            die("内存不足");
+        int got = 0, lost = 0;
+
+        for (int i = 0; i < count; i++) {
+            char payload[32];
+            snprintf(payload, sizeof(payload), "ping-%d", i + 1);
+
+            size_t premain = 2 + strlen(topic) + strlen(payload);
+            pos = 0;
+            pkt[pos++] = 0x30;
+            pos += put_varint(pkt + pos, premain);
+            pos += put_str(pkt + pos, topic);
+            memcpy(pkt + pos, payload, strlen(payload));
+            pos += (int)strlen(payload);
+
+            double t0 = now_ms();
+            if (send_all(fd, pkt, pos) < 0)
+                die("发送 ping 失败");
+
+            unsigned char rx[MAX_PACKET];
+            int answered = 0;
+            for (;;) {
+                int len = read_packet(fd, rx, sizeof(rx));
+                if (len < 0) {          /* 超时或断开 */
+                    lost++;
+                    break;
+                }
+                if ((rx[0] & 0xf0) == 0x30) {   /* PUBLISH */
+                    samples[got++] = now_ms() - t0;
+                    answered = 1;
+                    break;
+                }
+                /* 其它报文（PINGRESP 等）直接丢弃 */
+            }
+            if (!answered && got > 0 && lost > 0)
+                ;   /* 已在上面计数 */
+
+            if (interval_ms > 0 && i + 1 < count) {
+                struct timespec ts = {0, (long)interval_ms * 1000000L};
+                nanosleep(&ts, NULL);
+            }
+        }
+
+        printf("connected %s:%d as %s\n", host, port, client_id);
+        if (got == 0) {
+            printf("ping: 0/%d 收到回显（检查 broker 侧回显端是否在跑）\n", count);
+            return 1;
+        }
+        qsort(samples, (size_t)got, sizeof(double), cmp_double);
+        double sum = 0;
+        for (int i = 0; i < got; i++)
+            sum += samples[i];
+        printf("rtt_ms n=%d lost=%d min=%.3f p50=%.3f p95=%.3f max=%.3f mean=%.3f\n",
+               got, lost, samples[0],
+               samples[(int)(got * 0.50)], samples[(int)(got * 0.95) > got - 1 ? got - 1 : (int)(got * 0.95)],
+               samples[got - 1], sum / got);
+        free(samples);
+        unsigned char fin[2] = {0xE0, 0x00};
+        send_all(fd, fin, 2);
+        close(fd);
+        return 0;
     }
 
     /* ---- PUBLISH（QoS0） ---- */
