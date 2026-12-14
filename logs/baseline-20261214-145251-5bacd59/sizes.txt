@@ -1,0 +1,7 @@
+file	bytes	KB
+3828120	Image.gz
+8388608	rootfs.ext2
+8388608	rootfs.ext4
+736256	rootfs.cpio
+401408	rootfs.squashfs
+1034240	rootfs.tar

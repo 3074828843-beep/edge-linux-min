@@ -26,7 +26,9 @@ BR2_TARGET_ROOTFS_CPIO_GZIP=y
 
 # 功能底线：MQTT 上报。用自研最小客户端而不是 mosquitto-clients，
 # 后者链接 libssl/libcrypto，光这两个就约 1 MB，等于把前几轮省下的全吐回去。
+# 全静态：必须与 busybox 的 CONFIG_STATIC 同时开，否则 /lib 删不掉、净亏
 BR2_PACKAGE_WB_REPORT=y
+BR2_PACKAGE_WB_REPORT_STATIC=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.7"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
@@ -53,7 +55,7 @@ BR2_TARGET_ROOTFS_TAR=y
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4-hardware.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4b-software.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v7-fs-experiment.config"
 
 # BusyBox 配置片段：去掉无关 applet
-BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v2-no-unused-applets.config"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v2-no-unused-applets.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v8-static.config"
 
 # C 库换成 musl。
 # 理由是体积：glibc 在目标系统里要装 libc.so.6 + libm + libmvec + ld-linux

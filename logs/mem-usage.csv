@@ -37,3 +37,8 @@ fs-squashfs,tcg,128,1,squashfs,118780,107776,11004,5300,36,mem-fs-squashfs.log
 fs-initramfs,tcg,128,1,initramfs,118780,105956,12824,5324,36,mem-fs-initramfs.log
 3076ca0,tcg,128,1,ext4,118784,108212,10572,4492,38,mem-3076ca0.log
 3076ca0,tcg,128,1,ext4,118784,108420,10364,4472,37,mem-3076ca0.log
+st-static-a,tcg,128,1,ext4,118784,109068,9716,2372,37,mem-st-static-a.log
+st-dyn-a,tcg,128,1,ext4,118784,108512,10272,4376,37,mem-st-dyn-a.log
+st-dyn-b,tcg,128,1,ext4,118784,108460,10324,4584,38,mem-st-dyn-b.log
+st-static-b,tcg,128,1,ext4,118784,108976,9808,2376,38,mem-st-static-b.log
+5bacd59,tcg,128,1,ext4,118784,109012,9772,2376,38,mem-5bacd59.log

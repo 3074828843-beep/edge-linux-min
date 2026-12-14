@@ -3,6 +3,18 @@ config BR2_PACKAGE_WB_REPORT
 	help
 	  本项目的 MQTT 3.1.1 最小发布端，用于验证「边缘终端把采集数据上报到 broker」
 	  这条功能底线。只实现 CONNECT / CONNACK / PUBLISH(QoS0) / DISCONNECT，
-	  不依赖 openssl，二进制约 20–30 KB。
+	  不依赖 openssl，二进制约 13 KB。
 
 	  用法：wb-report -h <broker> -t <topic> -m <message> -n <count>
+	        wb-report -h <broker> -P -t <请求主题> -r <回显主题> -n <次数>
+
+if BR2_PACKAGE_WB_REPORT
+
+config BR2_PACKAGE_WB_REPORT_STATIC
+	bool "静态链接"
+	help
+	  把 libc 静态编进 wb-report。仅在「整个系统都静态化」时才有意义：
+	  单把本程序静态化，libc.so 仍要为 busybox 保留，体积反而增加。
+	  用于 static vs dynamic 对比实验。
+
+endif

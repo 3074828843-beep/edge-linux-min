@@ -13,8 +13,12 @@ WB_REPORT_LICENSE = MIT
 WB_REPORT_LICENSE_FILES = wb-report.c
 
 # 编译：用 Buildroot 交叉工具链，带上目标 CFLAGS（-Os 由 Buildroot 决定）
+# WB_REPORT_STATIC 用于静态链接对比实验：整个系统里只剩 busybox 与 wb-report
+# 两个可执行文件，两者都静态化之后 /lib 才能整目录删掉。
+WB_REPORT_LINK_FLAGS = $(if $(BR2_PACKAGE_WB_REPORT_STATIC),-static,)
+
 define WB_REPORT_BUILD_CMDS
-	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) \
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) $(WB_REPORT_LINK_FLAGS) \
 		-o $(@D)/wb-report $(@D)/wb-report.c
 endef
 

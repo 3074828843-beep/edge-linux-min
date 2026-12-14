@@ -26,3 +26,24 @@ for f in S01seedrng S02sysctl S11modules S50crond; do
         echo "  post-build: 移除 $f"
     fi
 done
+
+# 全静态时删掉共享库与动态加载器。
+#
+# 条件是「扫一遍确认没有任何动态链接的可执行文件」，而不是「看某个开关」——
+# 只要有漏网之鱼，删了 libc 就会在运行时炸开，这种错误只有在设备上才暴露。
+# 当前系统只有 busybox 与 wb-report 两个可执行文件，静态化后 /lib 可整体清空。
+if [[ -f $TARGET_DIR/bin/busybox ]] && file -b "$TARGET_DIR/bin/busybox" | grep -q "statically linked"; then
+    dyn=0
+    while IFS= read -r exe; do
+        if file -b "$exe" | grep -q "dynamically linked"; then
+            echo "  post-build: 仍有动态可执行文件：${exe#$TARGET_DIR}"
+            dyn=$((dyn + 1))
+        fi
+    done < <(find "$TARGET_DIR/bin" "$TARGET_DIR/sbin" "$TARGET_DIR/usr/bin" "$TARGET_DIR/usr/sbin" -type f 2>/dev/null)
+    if [[ $dyn -eq 0 ]]; then
+        rm -f "$TARGET_DIR"/lib/libc.so* "$TARGET_DIR"/lib/ld-musl-* \
+              "$TARGET_DIR"/lib/ld-linux-* "$TARGET_DIR"/lib/libgcc_s.so* \
+              "$TARGET_DIR"/lib/libatomic.so*
+        echo "  post-build: 全静态，已删除 libc / 动态加载器 / libgcc_s"
+    fi
+fi

@@ -1,0 +1,16 @@
+[34m[14:52:52][0m 启动时间测量 | QEMU 10.2.0 (/home/dev/work/output-v8/host/bin/qemu-system-aarch64) | 加速 tcg | 128M / 1核 / ext4
+[36m  -> 预热 1 次（丢弃）+ 有效 5 次[0m
+预热 1/1（不计入统计）
+  第 w1 次: 总计 1756 ms（内核约 745 ms，剩余约 1011 ms）
+  第 1 次: 总计 989 ms（内核约 454 ms，剩余约 535 ms）
+  第 2 次: 总计 951 ms（内核约 421 ms，剩余约 530 ms）
+  第 3 次: 总计 944 ms（内核约 425 ms，剩余约 519 ms）
+  第 4 次: 总计 933 ms（内核约 412 ms，剩余约 521 ms）
+  第 5 次: 总计 964 ms（内核约 414 ms，剩余约 550 ms）
+
+[34m[14:52:59][0m 启动时间（到 login:）
+  min 933 ms | median 951 ms | max 989 ms | mean 956 ms
+[36m  -> 明细: /mnt/c/Users/30748/projects/edge-linux-min/logs/boot-timings.csv[0m
+[36m  -> 原始串口日志: /mnt/c/Users/30748/projects/edge-linux-min/logs/boot-5bacd59-run*.log[0m
+
+MEDIAN_MS=951
