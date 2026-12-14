@@ -85,14 +85,20 @@ short_tag() {
     git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo nogit
 }
 
-# 根文件系统形态：ext4（块设备）或 cpio（initramfs）
+# 根文件系统形态：ext4（块设备，可写）/ squashfs（块设备，只读）/ initramfs（内存）
 rootfs_kind() { printf '%s' "${ROOTFS_KIND:-ext4}"; }
 
 rootfs_path() {
     case $(rootfs_kind) in
-        ext4) printf '%s' "$IMAGES_DIR/rootfs.ext4" ;;
-        cpio) printf '%s' "$IMAGES_DIR/rootfs.cpio" ;;
-        *)    die "未知 ROOTFS_KIND=$(rootfs_kind)，只支持 ext4 / cpio" ;;
+        ext4)      printf '%s' "$IMAGES_DIR/rootfs.ext4" ;;
+        squashfs)  printf '%s' "$IMAGES_DIR/rootfs.squashfs" ;;
+        initramfs)
+            if [[ -f $IMAGES_DIR/rootfs.cpio.gz ]]; then
+                printf '%s' "$IMAGES_DIR/rootfs.cpio.gz"
+            else
+                printf '%s' "$IMAGES_DIR/rootfs.cpio"
+            fi ;;
+        *)    die "未知 ROOTFS_KIND=$(rootfs_kind)，只支持 ext4 / squashfs / initramfs" ;;
     esac
 }
 

@@ -17,6 +17,13 @@ BR2_LINUX_KERNEL=y
 # 代价是启动多一段解压，见 docs/decision-table.md 的压缩取舍实验。
 BR2_LINUX_KERNEL_IMAGEGZ=y
 
+# 对比实验用：同时产出 squashfs 与 initramfs 两种根文件系统形态，
+# 与 ext2/ext4 一起横向比较（体积 / 启动 / 内存 / 可写性）。
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_SQUASHFS4_GZIP=y
+BR2_TARGET_ROOTFS_CPIO=y
+BR2_TARGET_ROOTFS_CPIO_GZIP=y
+
 # 功能底线：MQTT 上报。用自研最小客户端而不是 mosquitto-clients，
 # 后者链接 libssl/libcrypto，光这两个就约 1 MB，等于把前几轮省下的全吐回去。
 BR2_PACKAGE_WB_REPORT=y
@@ -39,7 +46,7 @@ BR2_TARGET_ROOTFS_TAR=y
 
 # 内核配置片段：叠加在上游 linux.config 之上，改动全部留在本仓库
 # $(BR2_EXTERNAL_EDGE_MIN_PATH) 由 Buildroot 在解析 Kconfig 时展开为本仓库绝对路径
-BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4-hardware.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4b-software.config"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4-hardware.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4b-software.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v7-fs-experiment.config"
 
 # BusyBox 配置片段：去掉无关 applet
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v2-no-unused-applets.config"

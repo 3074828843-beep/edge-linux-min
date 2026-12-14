@@ -47,8 +47,7 @@ class QemuSession:
         self.echo = QemuSession.ECHO if echo is None else echo
 
         self.kernel = os.path.join(self.images, self._kernel_name())
-        self.rootfs = os.path.join(
-            self.images, "rootfs.ext4" if kind == "ext4" else "rootfs.cpio")
+        self.rootfs = os.path.join(self.images, self._rootfs_name(kind))
 
         self.accel = self._detect_accel()
         self.proc = None
@@ -68,6 +67,21 @@ class QemuSession:
         if os.uname().machine in ("aarch64", "arm64") and os.access("/dev/kvm", os.W_OK):
             return "kvm"
         return "tcg"
+
+    def _rootfs_name(self, kind):
+        """三种根文件系统形态，对应不同的 QEMU 挂载方式：
+        ext4      块设备，可写，需 root=/dev/vda rw
+        squashfs  块设备，只读，需 rootfstype=squashfs；要可写必须再叠一层 overlay
+        initramfs 内核加载进内存，不挂块设备，连 root= 都不需要
+        """
+        if kind == "squashfs":
+            return "rootfs.squashfs"
+        if kind == "initramfs":
+            for name in ("rootfs.cpio.gz", "rootfs.cpio"):
+                if os.path.isfile(os.path.join(self.images, name)):
+                    return name
+            return "rootfs.cpio.gz"
+        return "rootfs.ext4"
 
     def _kernel_name(self):
         """内核镜像可能是 Image 或 Image.gz（BR2_LINUX_KERNEL_IMAGEGZ）。
@@ -114,6 +128,10 @@ class QemuSession:
         if self.kind == "ext4":
             cmd += ["-drive", f"file={self.rootfs},format=raw,if=virtio"]
             append = "root=/dev/vda rw " + append
+        elif self.kind == "squashfs":
+            # 只读根：squashfs 不支持原地写，rw 挂载会直接失败
+            cmd += ["-drive", f"file={self.rootfs},format=raw,if=virtio"]
+            append = "root=/dev/vda ro rootfstype=squashfs " + append
         else:
             cmd += ["-initrd", self.rootfs]
         if self.extra_append:
@@ -382,7 +400,7 @@ def main():
     ap.add_argument("--images", default="output/images", help="镜像目录")
     ap.add_argument("--mem", type=int, default=128, help="客户机内存 MB")
     ap.add_argument("--smp", type=int, default=1)
-    ap.add_argument("--kind", choices=["ext4", "cpio"], default="ext4")
+    ap.add_argument("--kind", choices=["ext4", "squashfs", "initramfs"], default="ext4")
     ap.add_argument("--timeout", type=float, default=90.0, help="单次等待上限（秒）")
     ap.add_argument("--append", default="", help="追加内核命令行")
     ap.add_argument("--cmd", action="append", default=[], help="run 模式下要执行的命令，可多次")

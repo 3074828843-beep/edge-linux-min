@@ -1,2 +1,2 @@
 tag,accel,mem_mb,rootfs_kind,samples,min_ms,median_ms,max_ms,mean_ms
-2026-12-13T18:22:52+08:00,expA-busybox2,tcg,128,ext4,5,1029,1071,1087,1059
+2026-12-14T10:10:06+08:00,fs-initramfs,tcg,128,initramfs,5,944,955,973,957

@@ -32,3 +32,6 @@ expA-busybox,tcg,128,1,ext4,118912,106644,12268,9128,39,mem-expA-busybox.log
 expB-systemd,tcg,128,1,ext4,118784,91752,27032,108148,50,mem-expB-systemd.log
 expB-systemd2,tcg,128,1,ext4,118784,92540,26244,110272,50,mem-expB-systemd2.log
 expA-busybox2,tcg,128,1,ext4,118912,106644,12268,9144,39,mem-expA-busybox2.log
+fs-ext4,tcg,128,1,ext4,118784,108280,10504,5548,39,mem-fs-ext4.log
+fs-squashfs,tcg,128,1,squashfs,118780,107776,11004,5300,36,mem-fs-squashfs.log
+fs-initramfs,tcg,128,1,initramfs,118780,105956,12824,5324,36,mem-fs-initramfs.log
