@@ -1,0 +1,24 @@
+[34m[13:54:25][0m 内存测量 | 128M / 1核 / ext4
+
+内存构成（客户机视角）
+  MemTotal       118784 kB  ( 116.0 MB)  内核可用总量，不是 128MB 上限
+  MemAvailable   108420 kB  ( 105.9 MB)  还能分配出去的余量
+  used            10364 kB  (  10.1 MB)  = total - available ← 对外报这个
+  Slab             4240 kB  (   4.1 MB)
+  SReclaimable      468 kB  (   0.5 MB)
+  SUnreclaim       3772 kB  (   3.7 MB)
+  KernelStack       608 kB  (   0.6 MB)
+  PageTables        352 kB  (   0.3 MB)
+  Cached           1248 kB  (   1.2 MB)
+  进程数             37
+  RSS 合计         4472 kB  (   4.4 MB)  共享页重复计数，仅参考
+
+free -m 原始输出：
+                total        used        free      shared  buff/cache   available
+  Mem:            116           7         107           0           2         106
+  Swap:             0           0           0
+
+[34m[13:54:27][0m 结果
+  MemTotal 118784 kB | used 10364 kB (10.1 MB)
+[36m  -> 还有余量：说明当前瓶颈不在内存，报告里不要声称「受内存限制」[0m
+[36m  -> 明细: /mnt/c/Users/30748/projects/edge-linux-min/logs/mem-usage.csv | 串口日志: /mnt/c/Users/30748/projects/edge-linux-min/logs/mem-3076ca0.log[0m

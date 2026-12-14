@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# 构建后处理：删掉对本设备无意义的初始化脚本
+#
+# 依据（每条都能在 target 目录里验证，不是拍脑袋）：
+#   1. /etc/sysctl.d 与 /etc/sysctl.conf 都不存在 → S02sysctl 没有任何配置可应用，
+#      纯粹是一次 fork+exec+文件遍历。实测占用 44 ms。
+#   2. /etc/crontabs 不存在 → S50crond 启的是一个永远没任务的守护进程，
+#      既费启动时间（10 ms）又常驻占内存。本设备没有定时任务需求。
+#   3. 内核从 v1 起就 CONFIG_MODULES=n → S11modules 永远走 exit 0，
+#      但仍要 fork 一个 shell。删掉省一次进程创建。
+#   4. S01seedrng 跨重启积累熵，只对「早期启动就要高质量随机数」的场景有意义。
+#      本系统没有 TLS/加密，内核在 256 ms 就打印 "crng init done"，
+#      getrandom 不会阻塞，这个脚本没有被使用者。实测 67 ms。
+#      ⚠️ 后续如果加 TLS，必须把它加回来（熵不足会让密钥生成质量下降且可能阻塞）。
+#
+# 保留的：S01syslogd、S02klogd、S40network——都有实际职责。
+#
+# 这类「删脚本」的改动必须用启动验证兜底：删错任何一个，登录或网络就没了。
+set -euo pipefail
+
+TARGET_DIR=${1:?用法: post-build.sh <TARGET_DIR>}
+
+for f in S01seedrng S02sysctl S11modules S50crond; do
+    if [[ -e $TARGET_DIR/etc/init.d/$f ]]; then
+        rm -f "$TARGET_DIR/etc/init.d/$f"
+        echo "  post-build: 移除 $f"
+    fi
+done

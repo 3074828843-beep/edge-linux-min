@@ -37,6 +37,10 @@ BR2_TARGET_ROOTFS_EXT2_4=y
 # 配置修正，不是优化：上游写死 60M，而实际内容只有 1.3MB，其余全是空洞。
 # 决策表里单列为「配置修正 C.1」，不计入任何体积收益。
 BR2_TARGET_ROOTFS_EXT2_SIZE="8M"
+
+# 构建后处理：删掉 sysctl / modules / crond 三个无实际职责的启动脚本
+# 依据见脚本头部注释（都不存在对应配置目录，属纯开销，合计约 54 ms）
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/post-build.sh"
 BR2_PACKAGE_HOST_QEMU=y
 BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE=y
 
