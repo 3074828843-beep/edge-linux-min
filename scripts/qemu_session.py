@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import re
@@ -37,7 +38,10 @@ class QemuSession:
     ECHO = True   # 是否把串口输出实时打到 stdout
 
     def __init__(self, images, mem=128, smp=1, kind="ext4", timeout=90.0,
-                 extra_append="", echo=None):
+                 extra_append="", echo=None, boot="kernel"):
+        """boot="kernel"：QEMU -kernel 直接引导（v0–v8 旧模式）；
+        boot="uboot" ：-bios u-boot.bin 引导，U-Boot 从 sdcard-ab.img 的 A/B 槽里
+                       读内核与 rootfs（A/B 分支模式，不再传 -kernel / -append）。"""
         self.images = os.path.abspath(images)
         self.mem = mem
         self.smp = smp
@@ -45,9 +49,12 @@ class QemuSession:
         self.timeout = timeout
         self.extra_append = extra_append
         self.echo = QemuSession.ECHO if echo is None else echo
+        self.boot = boot
 
         self.kernel = os.path.join(self.images, self._kernel_name())
         self.rootfs = os.path.join(self.images, self._rootfs_name(kind))
+        self.disk = os.path.join(self.images, "sdcard-ab.img")
+        self.uboot = os.path.join(self.images, "u-boot.bin")
 
         self.accel = self._detect_accel()
         self.proc = None
@@ -55,6 +62,9 @@ class QemuSession:
         self.srv = None
         self.sockdir = None
         self.buf = ""
+        # 增量解码器：UTF-8 多字节字符可能被串口 split 在两次 read 之间，
+        # 每次 recv 单独 decode(errors='replace') 会把这类字符变成 U+FFFD
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.t0 = 0.0
         self.lines = []          # [(ms, text)]
         self.stderr_path = None
@@ -108,6 +118,32 @@ class QemuSession:
         return "qemu-system-aarch64"
 
     def command(self, serial_path):
+        if self.boot == "uboot":
+            # 引导链：QEMU -bios u-boot.bin → U-Boot 读 p1 的 boot.scr 选槽 → booti
+            # 槽里的 /boot/Image.gz。磁盘用 virtio-mmio（U-Boot qemu_arm64 只认 mmio），
+            # cache=directsync 让 guest 的 flush 真正落到镜像文件——默认 writeback 会把
+            # 写留在宿主 page cache，kill -9 QEMU 不等于断电，回滚测试会全假通过。
+            cmd = [
+                self._qemu_bin(),
+                "-M", "virt",
+                "-m", f"{self.mem}M",
+                "-smp", str(self.smp),
+                "-bios", self.uboot,
+                "-display", "none",
+                "-monitor", "none",
+                "-no-reboot",
+                "-serial", f"unix:{serial_path}",
+                "-drive", f"file={self.disk},format=raw,if=none,id=hd0,cache=directsync",
+                "-device", "virtio-blk-device,drive=hd0",
+                "-netdev", "user,id=n0",
+                "-device", "virtio-net-device,netdev=n0",
+            ]
+            if self.accel == "kvm":
+                cmd += ["-enable-kvm", "-cpu", "host"]
+            else:
+                cmd += ["-cpu", "cortex-a53"]
+            return cmd
+
         cmd = [
             self._qemu_bin(),
             "-M", "virt",
@@ -142,9 +178,14 @@ class QemuSession:
     # ---------- 生命周期 ----------
 
     def start(self):
-        for path, what in ((self.kernel, "内核 Image"), (self.rootfs, f"根文件系统 {self.kind}")):
-            if not os.path.isfile(path):
-                raise SystemExit(f"找不到{what}: {path}（先运行 ./scripts/build.sh）")
+        if self.boot == "uboot":
+            for path, what in ((self.uboot, "U-Boot u-boot.bin"), (self.disk, "A/B 整盘 sdcard-ab.img")):
+                if not os.path.isfile(path):
+                    raise SystemExit(f"找不到{what}: {path}（先运行 DEFCONFIG=edge_min_aarch64_ab_defconfig ./scripts/build.sh）")
+        else:
+            for path, what in ((self.kernel, "内核 Image"), (self.rootfs, f"根文件系统 {self.kind}")):
+                if not os.path.isfile(path):
+                    raise SystemExit(f"找不到{what}: {path}（先运行 ./scripts/build.sh）")
 
         self.sockdir = tempfile.mkdtemp(prefix="qemu-serial-")
         sockpath = os.path.join(self.sockdir, "s")
@@ -221,7 +262,7 @@ class QemuSession:
         if not data:
             return []
 
-        self.buf += data.decode("utf-8", "replace")
+        self.buf += self._decoder.decode(data)
         fresh = []
         while True:
             idx = self.buf.find("\n")
@@ -338,7 +379,7 @@ class QemuSession:
 
 def cmd_boot(args):
     with QemuSession(args.images, args.mem, args.smp, args.kind,
-                     args.timeout, args.append) as s:
+                     args.timeout, args.append, boot=args.boot) as s:
         ms, line = s.wait_login()
         if ms is None:
             s.save_log(args.log)
@@ -349,6 +390,7 @@ def cmd_boot(args):
 
     result = {
         "mode": "boot",
+        "boot": args.boot,
         "accel": s.accel,
         "mem_mb": args.mem,
         "smp": args.smp,
@@ -365,7 +407,7 @@ def cmd_boot(args):
 def cmd_run(args):
     results = []
     with QemuSession(args.images, args.mem, args.smp, args.kind,
-                     args.timeout, args.append) as s:
+                     args.timeout, args.append, boot=args.boot) as s:
         ms, _ = s.wait_login()
         if ms is None:
             s.save_log(args.log)
@@ -384,6 +426,7 @@ def cmd_run(args):
 
     return {
         "mode": "run",
+        "boot": args.boot,
         "accel": s.accel,
         "mem_mb": args.mem,
         "smp": args.smp,
@@ -401,6 +444,8 @@ def main():
     ap.add_argument("--mem", type=int, default=128, help="客户机内存 MB")
     ap.add_argument("--smp", type=int, default=1)
     ap.add_argument("--kind", choices=["ext4", "squashfs", "initramfs"], default="ext4")
+    ap.add_argument("--boot", choices=["kernel", "uboot"], default="kernel",
+                    help="kernel=QEMU 直接 -kernel；uboot=-bios u-boot.bin 走 A/B 槽")
     ap.add_argument("--timeout", type=float, default=90.0, help="单次等待上限（秒）")
     ap.add_argument("--append", default="", help="追加内核命令行")
     ap.add_argument("--cmd", action="append", default=[], help="run 模式下要执行的命令，可多次")

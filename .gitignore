@@ -24,3 +24,6 @@ __pycache__/
 # 编辑器
 .vscode/
 .idea/
+
+# A/B 测试矩阵串口日志（体积大，不入库）
+/logs/ab/

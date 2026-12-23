@@ -119,3 +119,63 @@ free -m        # 期望正常输出 ← 这个才说明保留的还有效
 ```
 
 **教训**：「数量没变」不等于「没生效」，「数量变了」也不等于「功能还在」。两侧都要用可执行的行为验证。
+
+---
+
+## 10. U-Boot 的 ext4 驱动不回放 journal：断电后内核看得到、bootloader 看不到
+
+**现象**：A/B 断电注入测试里，新槽确认后拔电再启动，启动脚本却报「unconfirmed」。进系统看
+`/etc/slot_ok` 明明存在，内核日志里有 `EXT4-fs (vda2): recovery complete`。
+
+**根因**：`fsync` 只保证数据进了 ext4 journal；断电后内核启动时回放 journal 才把文件
+「变出来」。U-Boot 的 ext4 驱动只读主文件系统结构，**不会回放 journal**，因此它看到的是
+文件创建之前的状态，反复计 tries 最终把好好的槽回滚掉。
+
+**解决**：bootloader 需要读的状态不要依赖带日志的文件系统——确认标记移到 p1 FAT
+（`slot_a.ok`/`slot_b.ok`，无日志），与 U-Boot env 放一处。U-Boot 与 Linux 看到同一份状态。
+
+**教训**：bootloader 读的是「文件系统原始字节」，不是「内核眼里的文件」。凡是 U-Boot 要判断的
+状态，要么放无日志文件系统（FAT/ext2），要么保证 checkpoint 已落盘。
+
+---
+
+## 11. Buildroot 的 host-uboot-tools 只在 rebuild 时重新生成 boot.scr / uboot-env.bin
+
+**现象**：改了 `board/.../uboot/boot.cmd` 或 `env.txt`，`make` 一遍后镜像里还是旧脚本/旧 env；
+删掉 `images/boot.scr` 再 `make` 也**不会**重新生成（它不在镜像打包依赖里）。
+
+**根因**：`boot.scr`/`uboot-env.bin` 是 `host-uboot-tools` 包 build/install 阶段产出的，
+不是独立目标。改源文件不会触发包重编。
+
+**解决**：改这两个文件后必须 `make host-uboot-tools-rebuild`，再 `make` 打包镜像。
+
+**教训**：**产物来自哪个包，就要触发那个包的重建**——`BR2_*` 改选项不重编、改内核片段才重编、
+改 boot 脚本要重编 host-uboot-tools，都是同一条规律。
+
+---
+
+## 12. CRLF 污染 env.txt → U-Boot 环境变量带 `\r`，选槽静默走错分支
+
+**现象**：一切都能编译能启动，但 A 槽启动日志里 `wb-ab: slot A (p3)`——active 明明是 A 却用了
+p3。没有语法错误、没有报错，只有逻辑怪。
+
+**根因**：Windows 上的 Python `write_text()` 把 `env.txt` 的换行写成 CRLF，`mkenvimage` 把
+`\r` 当值的一部分 → `active=A\r`；U-Boot hush 的 `test "${active}" = "A"` 为假（`"A\r" ≠ "A"`），
+于是走了 else 分支；`mark=slot_a.ok\r` 的文件名也不存在。
+
+**解决**：按字节检查并统一 LF（`sed -i 's/\r$//'` + `git diff` 确认），重新 `host-uboot-tools-rebuild`。
+
+**教训**：跨 OS 编辑配置/脚本后必须查 CRLF；它产生的错误是「静默错误行为」，比语法错误难查得多。
+
+---
+
+## 13. 串口日志的 UTF-8 多字节字符会被 chunk 边界截断
+
+**现象**：测试断言匹配「长度不符」，实际日志里是 `镜像长��不符`——字符丢了。
+
+**根因**：会话抓取工具对每次 `recv()` 的字节单独 `decode('utf-8','replace')`；中文 3 字节若被
+拆在两次读之间，各自变成 U+FFFD。程序输出本身没问题。
+
+**解决**：用 `codecs.getincrementaldecoder('utf-8')('replace')`，未完整的字节留到下一次拼接。
+
+**教训**：日志/断言里出现偶发乱码，先怀疑「按 chunk 解码」而不是设备丢字。

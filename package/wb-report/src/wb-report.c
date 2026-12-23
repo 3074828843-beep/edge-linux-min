@@ -20,6 +20,7 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -28,7 +29,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mount.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -38,6 +41,8 @@
 #define DEFAULT_MSG "hello from edge-linux-min"
 #define DEFAULT_CLIENT "wb-report"
 #define MAX_PACKET 512
+/* A/B 确认标记：U-Boot 启动脚本靠 p1 FAT 上的 slot_a.ok / slot_b.ok 判断槽已确认。
+ * 只有上报成功后才创建，因此确认判据是「系统真的能干活」而不是「内核起来了」。 */
 
 /* MQTT 剩余长度是 7 位一组的变长整数，最多 4 字节 */
 static int put_varint(unsigned char *buf, size_t value)
@@ -133,6 +138,88 @@ static void die(const char *what)
     exit(1);
 }
 
+/* 从 /proc/cmdline 的 root=/dev/vda2|vda3 推出：
+ *   bootdev = 同盘第 1 分区（/dev/vda1，p1 FAT）
+ *   slot    = 'a' 或 'b'（当前运行槽） */
+static int current_boot_part(char *bootdev, size_t cap, char *slot)
+{
+    char cmd[1024];
+    int fd = open("/proc/cmdline", O_RDONLY);
+    ssize_t n;
+    const char *p;
+    size_t len;
+
+    if (fd < 0)
+        return -1;
+    n = read(fd, cmd, sizeof(cmd) - 1);
+    close(fd);
+    if (n <= 0)
+        return -1;
+    cmd[n] = '\0';
+    p = strstr(cmd, "root=");
+    if (!p)
+        return -1;
+    p += 5;
+    len = 0;
+    while (p[len] && p[len] != ' ' && p[len] != '\n' && len < 63)
+        len++;
+    if (len < 2 || len + 2 > cap)
+        return -1;
+    if (p[len - 1] != '2' && p[len - 1] != '3')
+        return -1;
+    memcpy(bootdev, p, len - 1);
+    bootdev[len - 1] = '1';
+    bootdev[len] = '\0';
+    *slot = (p[len - 1] == '2') ? 'a' : 'b';
+    return 0;
+}
+
+/* 写 A/B 确认标记：在 p1 FAT 上创建 slot_a.ok 或 slot_b.ok。返回 0 成功，-1 失败。
+ *
+ * 为什么放 p1 FAT 而不是槽内 rootfs：U-Boot 的 ext4 驱动不回放 ext4 journal——
+ * 断电后内核能靠日志恢复出文件，U-Boot 读到的还是旧状态（测试里抓到过）。
+ * p1 FAT 没有日志；bootloader 能看到的状态统一放 p1。
+ * fsync + sync 必须做：确认后掉电若标记丢了，下次启动会被当成没确认，
+ * 重试 3 次后把已经好好的槽回滚掉。 */
+static int mark_confirmed(void)
+{
+    char bootdev[64], path[128], slot;
+    int fd, dfd;
+
+    if (current_boot_part(bootdev, sizeof(bootdev), &slot) != 0) {
+        fprintf(stderr, "wb-report: 无法从 /proc/cmdline 判断当前槽位\n");
+        return -1;
+    }
+    mkdir("/mnt", 0755);
+    mkdir("/mnt/boot", 0755);
+    if (mount(bootdev, "/mnt/boot", "vfat", 0, "iocharset=iso8859-1") != 0 && errno != EBUSY) {
+        fprintf(stderr, "wb-report: 挂载 %s 失败: %s\n", bootdev, strerror(errno));
+        return -1;
+    }
+    snprintf(path, sizeof(path), "/mnt/boot/slot_%c.ok", slot);
+    fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        fprintf(stderr, "wb-report: 创建确认标记 %s 失败: %s\n", path, strerror(errno));
+        umount("/mnt/boot");
+        return -1;
+    }
+    if (write(fd, "ok\n", 3) != 3 || fsync(fd) != 0) {
+        fprintf(stderr, "wb-report: 写确认标记 %s 失败: %s\n", path, strerror(errno));
+        close(fd);
+        umount("/mnt/boot");
+        return -1;
+    }
+    close(fd);
+    dfd = open("/mnt/boot", O_RDONLY | O_DIRECTORY);
+    if (dfd >= 0) {
+        fsync(dfd);
+        close(dfd);
+    }
+    sync();
+    umount("/mnt/boot");
+    return 0;
+}
+
 static int cmp_double(const void *a, const void *b)
 {
     double x = *(const double *)a, y = *(const double *)b;
@@ -143,9 +230,9 @@ int main(int argc, char **argv)
 {
     const char *host = NULL, *topic = DEFAULT_TOPIC, *msg = DEFAULT_MSG;
     const char *client_id = DEFAULT_CLIENT, *reply_topic = NULL;
-    int port = DEFAULT_PORT, count = 1, interval_ms = 0, ping = 0, opt;
+    int port = DEFAULT_PORT, count = 1, interval_ms = 0, ping = 0, confirm = 0, opt;
 
-    while ((opt = getopt(argc, argv, "h:p:t:m:n:i:c:Pr:")) != -1) {
+    while ((opt = getopt(argc, argv, "h:p:t:m:n:i:c:Pr:C")) != -1) {
         switch (opt) {
         case 'h': host = optarg; break;
         case 'p': port = atoi(optarg); break;
@@ -156,6 +243,7 @@ int main(int argc, char **argv)
         case 'c': client_id = optarg; break;
         case 'P': ping = 1; break;
         case 'r': reply_topic = optarg; break;
+        case 'C': confirm = 1; break;
         default:
             fprintf(stderr, "用法: wb-report -h <broker> [-p 端口] [-t 主题] [-m 消息] [-n 次数] [-i 间隔ms] [-c 客户端ID]\n"
                             "      wb-report -h <broker> -P [-t 请求主题] [-r 回显主题] [-n 次数] [-i 间隔ms]  # 测 RTT\n");
@@ -322,6 +410,11 @@ int main(int argc, char **argv)
         unsigned char fin[2] = {0xE0, 0x00};
         send_all(fd, fin, 2);
         close(fd);
+        if (confirm) {
+            if (mark_confirmed() != 0)
+                return 1;
+            printf("confirmed: p1 slot marker written\n");
+        }
         return 0;
     }
 
@@ -369,5 +462,10 @@ int main(int argc, char **argv)
     printf("connected %s:%d as %s\n", host, port, client_id);
     printf("published %d message(s) to \"%s\" in %.1f ms (%.3f ms/msg)\n",
            count, topic, elapsed, elapsed / count);
+    if (confirm) {
+        if (mark_confirmed() != 0)
+            return 1;
+        printf("confirmed: p1 slot marker written\n");
+    }
     return 0;
 }

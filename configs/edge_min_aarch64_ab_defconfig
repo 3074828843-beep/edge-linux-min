@@ -1,0 +1,81 @@
+# A/B OTA 分支的 defconfig
+# 基底 = configs/edge_min_aarch64_defconfig（v8 全静态基线），差异只有三处：
+#   1) 加 U-Boot 2026.01，改用 -bios 引导（不再 QEMU 直接 -kernel）
+#   2) 内核镜像装进 rootfs 的 /boot，槽分区即「内核 + rootfs」的完整固件
+#   3) post-image 组装 GPT 整盘：p1 boot(FAT) / p2 slot A / p3 slot B
+# 去掉对比实验用的 squashfs / cpio 产物（A/B 只做 ext4 槽，减少无关变量）
+BR2_aarch64=y
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_18=y
+BR2_PRIMARY_SITE="https://sources.buildroot.net/"
+BR2_GLOBAL_PATCH_DIR="board/qemu/patches"
+BR2_DOWNLOAD_FORCE_CHECK_HASHES=y
+BR2_SYSTEM_DHCP="eth0"
+BR2_LINUX_KERNEL=y
+# 内核镜像压缩：gzip 后 3.7 MB，未压缩 8.5 MB。U-Boot 的 booti 需要
+# kernel_comp_addr_r / kernel_comp_size 两个环境变量才能解压 Image.gz，
+# 这两个变量定义在 board/qemu-aarch64/uboot/env.txt，缺了 booti 会直接报错。
+BR2_LINUX_KERNEL_IMAGEGZ=y
+
+# 功能底线：MQTT 上报（自研最小客户端，全静态）
+BR2_PACKAGE_WB_REPORT=y
+BR2_PACKAGE_WB_REPORT_STATIC=y
+# A/B OTA 客户端（HTTP 下载 + SHA256/Ed25519 验签 + 写备槽 + 切 env）
+BR2_PACKAGE_WB_OTA=y
+BR2_PACKAGE_WB_OTA_STATIC=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.7"
+BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
+BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="board/qemu/aarch64-virt/linux.config"
+BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
+# 把 Image.gz 装进 rootfs 的 /boot：槽分区由此成为「内核 + rootfs」的完整固件，
+# U-Boot 从槽内 /boot/Image.gz 加载内核（p2/p3 各自一份 = 整包 A/B）。
+BR2_LINUX_KERNEL_INSTALL_TARGET=y
+
+BR2_TARGET_ROOTFS_EXT2=y
+BR2_TARGET_ROOTFS_EXT2_4=y
+# 槽分区 8M：内容 = Image.gz 3.7MB + rootfs 0.7MB ≈ 4.4MB，8M 分区够装
+BR2_TARGET_ROOTFS_EXT2_SIZE="8M"
+BR2_TARGET_ROOTFS_TAR=y
+
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/post-build.sh"
+BR2_PACKAGE_HOST_QEMU=y
+BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE=y
+
+# 内核配置片段（与 v8 相同）
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v1-no-unused-net.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4-hardware.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v4b-software.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v7-fs-experiment.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/kernel/v9-ab-vfat.config"
+
+# BusyBox 配置片段（与 v8 相同）
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v2-no-unused-applets.config $(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/busybox/v8-static.config"
+
+# C 库：musl + 全静态
+BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+
+# ---- A/B 引导链：以下为相对 v8 新增 ----
+
+# U-Boot：QEMU virt 的 aarch64 引导（-bios u-boot.bin），版本与 Buildroot 锁定
+BR2_TARGET_UBOOT=y
+BR2_TARGET_UBOOT_BUILD_SYSTEM_KCONFIG=y
+BR2_TARGET_UBOOT_CUSTOM_VERSION=y
+BR2_TARGET_UBOOT_CUSTOM_VERSION_VALUE="2026.01"
+BR2_TARGET_UBOOT_USE_DEFCONFIG=y
+BR2_TARGET_UBOOT_BOARD_DEFCONFIG="qemu_arm64"
+BR2_TARGET_UBOOT_FORMAT_BIN=y
+BR2_TARGET_UBOOT_NEEDS_DTC=y
+BR2_TARGET_UBOOT_NEEDS_PYTHON3=y
+BR2_TARGET_UBOOT_NEEDS_PYLIBFDT=y
+# 叠加片段：virtio-blk、FAT env、EFI 分区表、启动入口
+BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/uboot/qemu_arm64_ab.config"
+
+# host 工具：mkimage/mkenvimage 生成 boot.scr 与 uboot-env.bin；genimage 打整盘
+BR2_PACKAGE_HOST_UBOOT_TOOLS=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE_SOURCE="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/uboot/env.txt"
+BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE_SIZE="0x2000"
+BR2_PACKAGE_HOST_UBOOT_TOOLS_BOOT_SCRIPT=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS_BOOT_SCRIPT_SOURCE="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/uboot/boot.cmd"
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+
+# 组装 sdcard-ab.img（替代上游 board/qemu/post-image.sh）
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_EDGE_MIN_PATH)/board/qemu-aarch64/post-image-ab.sh"

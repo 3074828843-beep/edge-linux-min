@@ -3,6 +3,7 @@
 > 一句话：用 Buildroot 从零构建一个跑在 QEMU aarch64 上的边缘终端系统，
 > 把 flash 占用从 16.9 MB 压到 4.4 MB（−73.9%），启动从 1.26 s 降到约 0.93 s，
 > 常驻内存 9.5 MB，并能通过 MQTT 完成端到端上报。
+> 另有 v9 分支把引导链换成 U-Boot，实现 A/B 双槽 OTA、验签、断电安全切换与失败回滚（72 条断言全过）。
 > 全部改动以配置片段形式存放，构建可复现，数据可复测。
 
 ## 1. 问题与约束
@@ -60,7 +61,7 @@
 | 手段 | 收益 | 一句话原理 |
 | --- | --- | --- |
 | 内核镜像压缩（Image.gz） | −4 838 KB | 未压缩 Image 8.5 MB → 3.6 MB |
-| glibc → musl | −1 950 KB | 不是「实现更小」，而是 glibc 把 libm/libmvec/libresolv/loader 拆成独立 `.so`（1 TB 级冗余），musl 全并进 `libc.so` |
+| glibc → musl | −1 950 KB | 不是「实现更小」，而是 glibc 把 libm/libmvec/libresolv/loader 拆成独立 `.so`（合计 1 029 KB），musl 全并进 `libc.so` |
 | 全静态链接（删 /lib） | −639 KB | 两个静态二进制只带用到的 libc，864 KB 的 /lib 整目录消失 |
 | 内核子系统裁剪 | −4 062 KB | 关掉 QEMU 上不存在的硬件（ACPI/SCSI/ATA/USB/DRM/输入）与业务用不到的框架（CGROUPS/PERF/SECCOMP/SYSVIPC…） |
 | BusyBox applet 裁剪 | −372 KB | 278 → 123 个 applet，只留 init 链、网络、自证命令 |
@@ -69,7 +70,7 @@
 > 注：表中「−4 838 KB」等收益按各轮独立测量；内核镜像最终 3 738 KB 比 v6 的 3 642 KB 多 96 KB，是后来为根文件系统对比实验加上的 squashfs/initrd 支持，属实验能力而非回退。
 | 分区尺寸修正 | −52 MB（账面） | 60 MB 空分区 → 8 MB；**这是配置修正，不算优化** |
 
-## 4. 六个值得讲的决策
+## 4. 七个值得讲的决策
 
 ### 4.1 musl 换 glibc：省的是「文件数」不是「代码量」
 
@@ -149,6 +150,28 @@ glibc 把数学库、向量数学库、DNS 解析、动态加载器拆成 4 个�
 
 **防错**：`post-build.sh` 扫描所有可执行文件，确认没有动态链接的才删 `/lib`；将来加第 3 个动态程序时会告警并保留 libc——这类错只有上机才暴露，不能靠人记。
 
+### 4.7 把 bootloader 拉进来：A/B 双槽、断电安全与回滚
+
+v8 之前系统是「QEMU `-kernel` 直接引导、烧一次跑到底」。v9 分支换成真实上电路径
+`-bios u-boot.bin → boot.scr → 槽内 Image.gz`，做了整包 A/B 双槽与状态机：
+
+| 决策 | 结论 |
+| --- | --- |
+| A/B 槽 | 每槽 = 内核 + rootfs（8 MB ext4），p1 FAT 放 boot.scr / env / 槽确认标记 |
+| 选槽与计数 | env 存 FAT（`ENV_IS_IN_FAT`），`active` + `tries/limit=3`；未确认计数满 3 次回滚另一槽 |
+| 确认 | 新槽 MQTT 上报成功才由 `wb-report -C` 在 p1 写 `slot_x.ok`；`tries` 清零 |
+| 升级 | `wb-ota`：HTTP 下载 8 MB → 写未运行槽 → `fsync` → SHA256+Ed25519 验签 → 删目标槽旧标记 → 改 env（临时文件+fsync+rename）→ reboot |
+| 断电注入 | 5 个注入点 + `kill -9` QEMU（磁盘 `cache=directsync`）；任何时点断电都不会两槽皆失 |
+
+**最值钱的发现**：断电注入第一次就没通过——确认标记在槽内 `/etc/slot_ok`，`fsync` 后拔电，
+Linux 能靠 ext4 journal 回放恢复，**U-Boot 的 ext4 驱动却不回放 journal**，读不到文件，
+把已确认的槽当未确认反复计 tries 最终回滚掉。修正：bootloader 可见状态全部放无日志的 p1 FAT。
+**bootloader 读的是文件系统原始字节，不是内核眼里的文件。**
+
+代价：flash 内容口径 4 429 → 10 562 KB（2 槽 + U-Boot 1 407 KB），启动 +0.13–0.18 s，内存 +1.5 MB。
+测试矩阵 72 条断言（正常升级 12 / 坏镜像拒绝 11 / 回滚 16 / 断电注入 33）全部通过。
+详见 [ab-ota.md](ab-ota.md)。
+
 ## 5. 测量结论的适用边界
 
 这一节比结果更重要。所有数字都在 QEMU 下取得，存在系统性偏差：
@@ -161,6 +184,8 @@ glibc 把数学库、向量数学库、DNS 解析、动态加载器拆成 4 个�
 | QEMU `-kernel` 在宿主侧解压 gz | 压缩内核的启动代价被隐藏 | **不能声称「压缩不影响启动」** |
 
 **因此本报告能主张的是「相对比较与取舍逻辑」，不是「在实板上的绝对性能」。** 要外推必须上实板复测，这一条已写进 `docs/latency.md` 与 `docs/decision-table.md`。
+
+A/B 分支新增的边界：U-Boot 自身/boot.scr/env 未验签（不是完整 secure boot）；env 单份非冗余；HTTP 明文；`-bios` 加载与 kill-9 只是模拟掉电。逐条见 `docs/ab-ota.md` 第八节。
 
 ## 6. 复现
 

@@ -4,7 +4,7 @@
 
 用 Buildroot 从源码构建 ARM64 最小 Linux 系统，在 QEMU 上满足固定资源约束，并量化每一轮裁剪的代价与收益。
 
-**当前状态**：仓库骨架完成，基线尚未测量（见 [docs/baseline.md](docs/baseline.md)）。
+**当前状态**：裁剪主线（v1–v8）+ 对比实验 + 时延测量 + **A/B 双槽 OTA（v9）** 全部完成并实测。
 
 ---
 
@@ -38,15 +38,27 @@
 
 > **不报 ext4 镜像大小**（60 MB 是配置里写死的分区尺寸，实际内容 4.68 MB，其余是空洞）。把它改小是配置修正，不是优化。
 
-### 对比实验（第二组产出）
+### 对比实验（第二组产出，已全部完成）
 
-三组横向对比，每组给出体积 / 启动 / 内存 / 构建成本 / 适用场景：
-
-| 维度 | 变体 | 预期结论 |
+| 维度 | 变体 | 实测结论（详见 docs/decision-table.md 第七章） |
 | --- | --- | --- |
-| libc | glibc vs musl | musl 体积显著更小，但部分工具链行为差异需验证 |
-| init | busybox init vs systemd | systemd 启动更慢、体积更大，但服务管理能力是真实需求 |
-| 根文件系统 | ext4 vs squashfs+overlay vs initramfs | 体积 / 启动 / 可写性三者的取舍 |
+| libc | glibc vs musl | 内容 3 272 → 1 322 KB（−59.6%）；省的是「文件数」不是「代码量」 |
+| init | busybox init vs systemd | systemd 启动 7.25 s（打破 5 s 约束）、rootfs 13.2 倍、需 64 MB 分区 |
+| 根文件系统 | ext4 / squashfs / initramfs | squashfs 756 KB / 988 ms；initramfs 955 ms 但内存 +2.2 MB |
+| 链接方式 | 动态 vs 全静态 | 静态反而赢：/lib 867 KB 整删，内容 1 330 → 691 KB |
+
+### A/B 双槽 OTA 分支（v9，独立 defconfig）
+
+| 指标 | v8 主线 | v9 A/B（U-Boot 双槽） |
+| --- | --- | --- |
+| flash 内容口径 | 4 429 KB | **10 562 KB**（2×4 572 + U-Boot 1 407 + boot 11） |
+| 分区口径 `sdcard-ab.img` | — | **19 476 KB**（2M boot + 8M + 8M + GPT） |
+| 启动到登录 | 933 ms | **1 059–1 117 ms**（含 U-Boot 阶段） |
+| 常驻内存 | 9.5 MB | **11.0 MB** |
+| 升级耗时（8.39 MB，TCG） | — | **≈0.42 s**（下载+写+SHA256+Ed25519+切 env） |
+| 测试矩阵 | — | **72 / 72 断言通过**（升级/坏镜像/回滚/5 个断电点） |
+
+设计、状态机、断电注入方法与已知限制见 [docs/ab-ota.md](docs/ab-ota.md)。
 
 > 没有约束和对比，这个项目就退化成「跟着教程跑一遍 make menuconfig」，失去全部价值。
 
@@ -121,6 +133,10 @@ wsl --shutdown
 # 5. 验证功能底线：MQTT 端到端上报（需要宿主装 mosquitto）
 sudo apt install -y mosquitto mosquitto-clients
 ROUND=v6 ./scripts/test-mqtt.sh
+
+# 6. A/B OTA 分支（v9）：U-Boot + 双槽 + wb-ota，干净构建约 21 分钟
+DEFCONFIG=edge_min_aarch64_ab_defconfig ROUND=abfinal ./scripts/build.sh
+OUT_DIR=~/work/output-abfinal ./scripts/ab_test.py     # 72 条断言，约 3–5 分钟
 ```
 
 ### 每轮裁剪必须用独立输出目录
@@ -146,29 +162,34 @@ make -C "$BUILDROOT_DIR" O="$PWD/output" BR2_EXTERNAL="$PWD" menuconfig
 
 ```
 .
-├── external.desc            # 本仓库作为 BR2_EXTERNAL 树的标识
-├── external.mk
-├── Config.in                # 自定义包的 Kconfig 入口（当前为空）
-├── buildroot.version        # 固定的 Buildroot 标签（脚本首次运行写回）
-├── configs/                 # 本项目 defconfig（从上游复制后修改）
+├── external.desc / external.mk / Config.in   # BR2_EXTERNAL 树根；Config.in 注册自研包
+├── buildroot.version                         # 固定 Buildroot 标签（2026.02.3）
+├── configs/
+│   ├── edge_min_aarch64_defconfig            # v8 裁剪主线
+│   └── edge_min_aarch64_ab_defconfig         # v9 A/B OTA 分支
 ├── board/qemu-aarch64/
-│   └── overlay/             # 根文件系统 overlay：init 脚本、MQTT 客户端启动项
+│   ├── post-build.sh                         # 删无职责 init 脚本 + 静态链接检查
+│   ├── kernel/*.config                       # 内核片段（v1/v4/v4b/v7/v9-vfat）
+│   ├── busybox/*.config                      # BusyBox 片段（applet 裁剪 + 静态）
+│   ├── uboot/boot.cmd, env.txt, qemu_arm64_ab.config
+│   ├── genimage-ab.cfg, post-image-ab.sh     # GPT 整盘（p1 boot / p2 slot A / p3 slot B）
+├── package/
+│   ├── wb-report/                            # 自研 MQTT 3.1.1 客户端（-C 写槽确认标记）
+│   └── wb-ota/                               # 自研 A/B OTA 客户端（内置 SHA256/SHA512/Ed25519 验签）
 ├── scripts/
-│   ├── lib.sh               # 公共路径与函数
-│   ├── provision-wsl.sh     # WSL 一次性配置：换源、依赖、普通用户、默认用户
-│   ├── env_check.sh         # 宿主环境自检
-│   ├── build.sh             # 解析版本 → 拉源码 → 构建（全量日志入 logs/）
-│   ├── run.sh               # 交互式启动
-│   ├── qemu_session.py      # 串口会话：按模式等待 + 打时间戳 + 发送命令
-│   ├── measure_boot.sh      # 启动时间测量（多次取中位数）
-│   ├── measure_mem.sh       # 常驻内存测量
-│   └── collect_baseline.sh  # 汇总：体积 + 启动 + 内存
+│   ├── lib.sh, provision-wsl.sh, env_check.sh
+│   ├── build.sh, run.sh
+│   ├── qemu_session.py                       # 串口会话（--boot kernel|uboot）
+│   ├── measure_boot.sh, measure_mem.sh, measure_rtt.sh, test-mqtt.sh
+│   ├── collect_baseline.sh, mqtt_echo.py
+│   ├── ota-sign.sh                           # 宿主签名 → update.img
+│   └── ab_test.py                            # A/B 测试矩阵（72 断言）
 ├── docs/
-│   ├── baseline.md          # 基线数据表（所有对比的起点）
-│   ├── decision-table.md    # 裁剪决策表 —— 本项目真正的作品本体
-│   └── pitfalls.md          # 踩坑记录
-├── logs/                    # 原始日志，随提交入库
-└── output/                  # 构建产物（不入库）
+│   ├── baseline.md, decision-table.md, pitfalls.md, latency.md
+│   ├── report.md                             # 可交付报告
+│   └── ab-ota.md                             # A/B OTA 设计、数据、边界
+├── logs/                                     # 汇总数据入库；build-*/boot-*/ab/ 不入库
+└── output*/                                  # 构建产物（不入库）
 ```
 
 ## 六、三周路线图
@@ -183,7 +204,8 @@ make -C "$BUILDROOT_DIR" O="$PWD/output" BR2_EXTERNAL="$PWD" menuconfig
 ## 七、已知限制
 
 - QEMU 与实板差异：驱动模型、时钟、内存延迟、缓存层级均不同，绝对性能不可迁移。
-- `virt` 机器无真实 bootloader 阶段，本项目不覆盖 U-Boot 移植。
+- QEMU 上 U-Boot 用 `-bios` 加载、槽盘用 virtio-mmio，不等于实板 flash 分区布局；实板需烧写 bootloader 分区。
+- A/B 分支的局限（U-Boot 自身未验签、env 非冗余、HTTP 明文等）逐条列在 [docs/ab-ota.md](docs/ab-ota.md) 第八节。
 - 无 swap、单核、128 MB 是人为压低的约束，真实产品不必如此苛刻。
 - 在线 demo（ttyd）如开放公网终端，必须做命令白名单与只读沙箱，且必须同时提供录屏兜底。
 

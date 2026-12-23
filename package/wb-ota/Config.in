@@ -1,0 +1,18 @@
+config BR2_PACKAGE_WB_OTA
+	bool "wb-ota"
+	help
+	  自研 A/B 双槽 OTA 客户端：HTTP 下载镜像到未运行槽 → SHA256+Ed25519 验签
+	  → 改写 U-Boot 环境变量切换 active → 重启后由启动脚本计 tries，失败 3 次
+	  自动回滚。密码学实现（SHA256/SHA512/Ed25519 验签）全部内置，无外部依赖。
+
+	  用法：wb-ota -u http://10.0.2.2:8000/update.img
+
+if BR2_PACKAGE_WB_OTA
+
+config BR2_PACKAGE_WB_OTA_STATIC
+	bool "静态链接"
+	default y
+	help
+	  与 wb-report 同理：全静态系统里必须一起静态化，否则 /lib 删不掉。
+
+endif

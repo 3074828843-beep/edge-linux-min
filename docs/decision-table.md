@@ -420,3 +420,22 @@ grep -n "CONFIG_USB_SUPPORT" output/build/linux-*/.config
 ```
 
 > 关键在**能说出「我用什么命令确认的」**，而不是「我记得应该没关系」。
+
+---
+
+## 九、A/B 双槽 OTA 分支（v9）的决策
+
+完整设计、实测数据与边界见 [ab-ota.md](ab-ota.md)。这里只记决策与依据：
+
+| # | 决策 | 选了什么 | 依据 | 代价 / 限制 |
+| --- | --- | --- | --- | --- |
+| 9.1 | bootloader | U-Boot 2026.01 `qemu_arm64_defconfig`，`-bios` 加载 | 贴近嵌入式实际引导链；体积 1.4 MB；`boot.scr` + `booti` 机制成熟。备选 EDK2+GRUB 太大、离嵌入式更远 | 增加 1.4 MB flash 与约 0.2–0.3 s 启动 |
+| 9.2 | env 存哪 | p1 FAT 上的 `uboot-env.bin`（`ENV_IS_IN_FAT`） | 上游 defconfig 把 env 放 flash 0x4000000，QEMU virt 无可写 pflash，`saveenv` 必失败 | 需 vfat 内核支持（+几十 KB） |
+| 9.3 | A/B 范围 | 整包：每槽 = 内核 + rootfs | 内核也能 OTA 才是完整固件 A/B | flash 约 10.5 MB（v8 的 2.4 倍）；只做 rootfs A/B 约 6.7 MB 但内核不能升级 |
+| 9.4 | 状态存储 | 8 KB env 文件（CRC32 保护），不用 4 KB 裸分区 | U-Boot 没有对 virtio 裸分区的读写命令，env 必须有文件系统后端 | 每次 `saveenv` 重写 8 KB（FAT） |
+| 9.5 | 确认标记 | p1 FAT 上的 `slot_a.ok` / `slot_b.ok`，不用槽内 `/etc/slot_ok` | **U-Boot 的 ext4 驱动不回放 journal**：断电后内核能恢复文件，U-Boot 读不到（实测抓到） | 标记需与 env 同处 p1，切换槽位时由 wb-ota 删除目标槽旧标记 |
+| 9.6 | 确认判据 | MQTT 上报成功才算确认（`wb-report -C` 写标记） | 「已确认」= 系统真的能干活，不是内核起来了 | 新槽若无 MQTT 网络会 3 次后被回滚——这是有意设计，需知晓 |
+| 9.7 | 验签 | 用户态 wb-ota 内置 SHA256 + Ed25519 验签（自研，无密码库） | 目标系统 musl 全静态，无 openssl；验签代码 <10 KB；可覆盖整槽 rootfs，不只是内核 | U-Boot 自身 / boot.scr / env 未验签，不是完整 secure boot（见 ab-ota 第八节） |
+| 9.8 | 断电注入 | `cache=directsync` + `WB_OTA_FAULT` 5 个注入点 + `kill -9` QEMU | 默认 writeback 会把未落盘写留在宿主 page cache，断电测试会全假通过 | 仍是「模拟」掉电，不覆盖真实存储控制器缓存/坏块 |
+| 9.9 | 被否决：仅 rootfs A/B（内核共享） | 否决 | flash 省 3.8 MB，但内核不能随包升级；且 A/B 的核心卖点是整包原子升级 | — |
+| 9.10 | 被否决：确认标记放 env 变量 | 否决 | 每次启动确认要重写 env；且把「系统能干活」与「bootloader 状态」耦合在一起；文件存在性读取更简单 | — |
